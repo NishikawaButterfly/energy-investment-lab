@@ -21,7 +21,7 @@ def sample_data() -> dict[str, Any]:
 
 def minimal_data() -> dict[str, Any]:
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "asset": {
             "name": "Bare case",
             "project_life_years": 1,
@@ -68,6 +68,7 @@ class ScenarioRoundTripTests(ScenarioFileTestCase):
         self.assertEqual(scenario.loan.principal_eur, 7_000_000.0)
         self.assertEqual(scenario.loan.rate_fraction, 0.05)
         self.assertEqual(scenario.loan.tenor_years, 15)
+        self.assertEqual(scenario.loan.cost_of_equity_fraction, 0.1)
 
         assert scenario.fiscal is not None
         self.assertEqual(scenario.fiscal.tax_rate_fraction, 0.25)
@@ -203,7 +204,7 @@ class ScenarioErrorTests(ScenarioFileTestCase):
         self.assert_load_error(data, "sensitivity: duplicate variant 'capex_eur*0.8'")
 
     def test_a_missing_asset_block_is_rejected(self) -> None:
-        self.assert_load_error({"schema_version": 1}, "asset is required")
+        self.assert_load_error({"schema_version": 2}, "asset is required")
 
     def test_a_missing_asset_name_is_rejected_by_name(self) -> None:
         data = minimal_data()
@@ -259,8 +260,8 @@ class ScenarioErrorTests(ScenarioFileTestCase):
 
     def test_the_schema_version_must_match(self) -> None:
         data = minimal_data()
-        data["schema_version"] = 2
-        self.assert_load_error(data, "schema_version must be 1; received 2")
+        data["schema_version"] = 3
+        self.assert_load_error(data, "schema_version must be 2; received 3")
 
     def test_a_non_object_document_is_rejected(self) -> None:
         path = self.directory / "scenario.json"
@@ -276,7 +277,7 @@ class ScenarioErrorTests(ScenarioFileTestCase):
 
     def test_duplicate_json_keys_are_rejected(self) -> None:
         path = self.directory / "scenario.json"
-        path.write_text('{"schema_version": 1, "schema_version": 1}', encoding="utf-8")
+        path.write_text('{"schema_version": 2, "schema_version": 2}', encoding="utf-8")
         with self.assertRaisesRegex(ScenarioFileError, "duplicate JSON key: schema_version"):
             load_scenario(path)
 

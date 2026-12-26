@@ -40,7 +40,9 @@ def worked_asset() -> Asset:
 
 
 def worked_loan() -> Loan:
-    return Loan(principal_eur=600_000.0, rate_fraction=0.06, tenor_years=5)
+    return Loan(
+        principal_eur=600_000.0, rate_fraction=0.06, tenor_years=5, cost_of_equity_fraction=0.11
+    )
 
 
 def worked_fiscal() -> Fiscal:
@@ -223,7 +225,7 @@ class BaseRowTests(unittest.TestCase):
         result = run_sensitivity(
             worked_asset(),
             spec_of(absolute("tax_rate", 0.3)),
-            loan=Loan(principal_eur=200_000.0, rate_fraction=0.06, tenor_years=5),
+            loan=replace(worked_loan(), principal_eur=200_000.0),
             fiscal=worked_fiscal(),
         )
         base, taxed_more = result.rows

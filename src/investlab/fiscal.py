@@ -153,9 +153,10 @@ def evaluate_after_tax(asset: Asset, fiscal: Fiscal, loan: Loan | None = None) -
     The grant is received at year 0 and each operating year pays the tax
     from its table row, on both the project and the equity view — one
     entity, one tax bill. The debt service is paid out of what the tax
-    leaves, so the DSCR divides the after-tax project cash flow. With a
-    zero rate and no grant the after-tax numbers reproduce the pre-tax
-    numbers exactly.
+    leaves, so the DSCR divides the after-tax project cash flow. The
+    project NPV is at the asset's discount rate and the equity NPV at the
+    equity rate of the financed evaluation. With a zero tax rate and no
+    grant the after-tax numbers reproduce the pre-tax numbers exactly.
     """
 
     if fiscal.depreciation_years > asset.project_life_years:
@@ -183,7 +184,9 @@ def evaluate_after_tax(asset: Asset, fiscal: Fiscal, loan: Loan | None = None) -
             project_flows, asset.discount_rate_fraction
         ),
         after_tax_equity_cash_flows_eur=tuple(equity_flows),
-        after_tax_equity_npv_eur=present_value(asset.discount_rate_fraction, equity_flows),
+        after_tax_equity_npv_eur=present_value(
+            financed.equity_discount_rate_fraction, equity_flows
+        ),
         after_tax_equity_irr_fraction=internal_rate_of_return(equity_flows),
         after_tax_dscr_rows=dscr_rows,
         after_tax_minimum_dscr_row=min(dscr_rows, key=lambda row: row.dscr, default=None),

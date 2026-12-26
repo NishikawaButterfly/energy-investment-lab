@@ -85,7 +85,12 @@ class UnleveredReportTests(unittest.TestCase):
 
 class LeveredReportTests(unittest.TestCase):
     def loan(self) -> Loan:
-        return Loan(principal_eur=600_000.0, rate_fraction=0.06, tenor_years=5)
+        return Loan(
+            principal_eur=600_000.0,
+            rate_fraction=0.06,
+            tenor_years=5,
+            cost_of_equity_fraction=0.11,
+        )
 
     def test_the_report_shows_the_equity_view_without_fiscal_rules(self) -> None:
         spec = SensitivitySpec(
@@ -98,7 +103,7 @@ class LeveredReportTests(unittest.TestCase):
             "with no fiscal rules applied.",
             report,
         )
-        self.assertIn("| Equity NPV (pre-tax) | -97,974 EUR |", report)
+        self.assertIn("| Equity NPV (pre-tax) | -165,517 EUR |", report)
         self.assertIn("| Equity IRR (pre-tax) | 4.70% |", report)
         self.assertIn("| Minimum DSCR (pre-tax) | 0.84 (year 1) |", report)
         self.assertIn("The figures are pre-tax project metrics", report)
@@ -126,7 +131,7 @@ class LeveredReportTests(unittest.TestCase):
         self.assertEqual(monte_carlo["seed"], 1)
         self.assertEqual(len(monte_carlo["npv_values_eur"]), 10)
         # A degenerate distribution reproduces the deterministic equity NPV.
-        self.assertAlmostEqual(monte_carlo["npv_percentiles_eur"]["p50"], -97_973.55, places=2)
+        self.assertAlmostEqual(monte_carlo["npv_percentiles_eur"]["p50"], -165_516.81, places=2)
         self.assertEqual(monte_carlo["npv_stddev_eur"], 0.0)
 
 

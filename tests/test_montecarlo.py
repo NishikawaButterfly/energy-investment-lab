@@ -283,7 +283,12 @@ class DegenerateDistributionTests(unittest.TestCase):
         self.assertEqual(result.probability_npv_negative, 1.0)
 
     def test_the_loan_path_reproduces_the_equity_view(self) -> None:
-        loan = Loan(principal_eur=600_000.0, rate_fraction=0.06, tenor_years=5)
+        loan = Loan(
+            principal_eur=600_000.0,
+            rate_fraction=0.06,
+            tenor_years=5,
+            cost_of_equity_fraction=0.11,
+        )
         financed = evaluate_financed_project(worked_asset(), loan)
         result = run_monte_carlo(
             worked_asset(), degenerate_distributions(), runs=10, seed=5, loan=loan
@@ -292,7 +297,12 @@ class DegenerateDistributionTests(unittest.TestCase):
         self.assertEqual(result.irr_values_fraction, (financed.equity_irr_fraction,) * 10)
 
     def test_the_fiscal_path_reproduces_the_after_tax_equity_view(self) -> None:
-        loan = Loan(principal_eur=600_000.0, rate_fraction=0.06, tenor_years=5)
+        loan = Loan(
+            principal_eur=600_000.0,
+            rate_fraction=0.06,
+            tenor_years=5,
+            cost_of_equity_fraction=0.11,
+        )
         fiscal = Fiscal(tax_rate_fraction=0.25, depreciation_years=10, grant_eur=100_000.0)
         taxed = evaluate_after_tax(worked_asset(), fiscal, loan)
         result = run_monte_carlo(

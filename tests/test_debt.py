@@ -27,8 +27,17 @@ def worked_asset() -> Asset:
     )
 
 
-def worked_loan() -> Loan:
-    return Loan(principal_eur=600_000.0, rate_fraction=0.06, tenor_years=5)
+def worked_loan(**overrides: object) -> Loan:
+    """The loan from the worked example, with any field replaced."""
+
+    fields: dict[str, object] = {
+        "principal_eur": 600_000.0,
+        "rate_fraction": 0.06,
+        "tenor_years": 5,
+        "cost_of_equity_fraction": 0.11,
+    }
+    fields.update(overrides)
+    return Loan(**fields)  # type: ignore[arg-type]
 
 
 class LoanTests(unittest.TestCase):
@@ -39,7 +48,7 @@ class LoanTests(unittest.TestCase):
         self.assertAlmostEqual(loan.annuity_payment_eur, 142_437.84, places=2)
 
     def test_a_zero_rate_loan_repays_in_equal_parts(self) -> None:
-        loan = Loan(principal_eur=100_000.0, rate_fraction=0.0, tenor_years=4)
+        loan = worked_loan(principal_eur=100_000.0, rate_fraction=0.0, tenor_years=4)
         self.assertEqual(loan.annuity_payment_eur, 25_000.0)
         rows = build_amortization(loan)
         self.assertEqual([row.interest_eur for row in rows], [0.0, 0.0, 0.0, 0.0])
@@ -47,27 +56,27 @@ class LoanTests(unittest.TestCase):
 
     def test_principal_must_be_positive_and_finite(self) -> None:
         with self.assertRaisesRegex(ValueError, "principal_eur must be greater than zero"):
-            Loan(principal_eur=0.0, rate_fraction=0.06, tenor_years=5)
+            worked_loan(principal_eur=0.0)
         with self.assertRaisesRegex(ValueError, "principal_eur must be finite"):
-            Loan(principal_eur=float("inf"), rate_fraction=0.06, tenor_years=5)
+            worked_loan(principal_eur=float("inf"))
 
     def test_rate_bounds_are_enforced(self) -> None:
         with self.assertRaisesRegex(ValueError, "rate_fraction"):
-            Loan(principal_eur=1.0, rate_fraction=-0.01, tenor_years=5)
+            worked_loan(rate_fraction=-0.01)
         with self.assertRaisesRegex(ValueError, "rate_fraction"):
-            Loan(principal_eur=1.0, rate_fraction=1.5, tenor_years=5)
+            worked_loan(rate_fraction=1.5)
         with self.assertRaisesRegex(ValueError, "rate_fraction must be finite"):
-            Loan(principal_eur=1.0, rate_fraction=float("nan"), tenor_years=5)
+            worked_loan(rate_fraction=float("nan"))
 
     def test_tenor_must_be_an_integer_between_1_and_50(self) -> None:
         with self.assertRaisesRegex(ValueError, "tenor_years must be an integer"):
-            Loan(principal_eur=1.0, rate_fraction=0.06, tenor_years=5.0)  # type: ignore[arg-type]
+            worked_loan(tenor_years=5.0)
         with self.assertRaisesRegex(ValueError, "tenor_years must be an integer"):
-            Loan(principal_eur=1.0, rate_fraction=0.06, tenor_years=True)
+            worked_loan(tenor_years=True)
         with self.assertRaisesRegex(ValueError, "between 1 and 50"):
-            Loan(principal_eur=1.0, rate_fraction=0.06, tenor_years=0)
+            worked_loan(tenor_years=0)
         with self.assertRaisesRegex(ValueError, "between 1 and 50"):
-            Loan(principal_eur=1.0, rate_fraction=0.06, tenor_years=51)
+            worked_loan(tenor_years=51)
 
 
 class AmortizationTests(unittest.TestCase):
@@ -135,7 +144,7 @@ class FinancedProjectTests(unittest.TestCase):
         self.assertAlmostEqual(equity[10], 143_411.11, places=2)
 
     def test_equity_npv_and_irr_match_the_docs(self) -> None:
-        self.assertAlmostEqual(self.result.equity_npv_eur, -97_973.55, places=2)
+        self.assertAlmostEqual(self.result.equity_npv_eur, -165_516.81, places=2)
         self.assertIsNotNone(self.result.equity_irr_fraction)
         assert self.result.equity_irr_fraction is not None
         self.assertAlmostEqual(self.result.equity_irr_fraction, 0.047013, places=6)
@@ -161,17 +170,17 @@ class UndrawnPathTests(unittest.TestCase):
 
 class FinancingValidationTests(unittest.TestCase):
     def test_principal_must_not_exceed_capex(self) -> None:
-        loan = Loan(principal_eur=1_000_001.0, rate_fraction=0.06, tenor_years=5)
+        loan = worked_loan(principal_eur=1_000_001.0)
         with self.assertRaisesRegex(ValueError, "must not exceed the asset capex_eur"):
             evaluate_financed_project(worked_asset(), loan)
 
     def test_tenor_must_not_exceed_project_life(self) -> None:
-        loan = Loan(principal_eur=600_000.0, rate_fraction=0.06, tenor_years=11)
+        loan = worked_loan(tenor_years=11)
         with self.assertRaisesRegex(ValueError, "must not exceed the asset project_life_years"):
             evaluate_financed_project(worked_asset(), loan)
 
     def test_a_full_tenor_loan_covers_every_operating_year(self) -> None:
-        loan = Loan(principal_eur=600_000.0, rate_fraction=0.06, tenor_years=10)
+        loan = worked_loan(tenor_years=10)
         result = evaluate_financed_project(worked_asset(), loan)
         self.assertEqual(len(result.dscr_rows), 10)
         self.assertEqual(result.amortization[-1].closing_balance_eur, 0.0)

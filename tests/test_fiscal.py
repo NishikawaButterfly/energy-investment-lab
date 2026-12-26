@@ -29,7 +29,9 @@ def worked_asset() -> Asset:
 
 
 def worked_loan() -> Loan:
-    return Loan(principal_eur=600_000.0, rate_fraction=0.06, tenor_years=5)
+    return Loan(
+        principal_eur=600_000.0, rate_fraction=0.06, tenor_years=5, cost_of_equity_fraction=0.11
+    )
 
 
 def worked_fiscal() -> Fiscal:
@@ -202,7 +204,7 @@ class WorkedFiscalTableTests(unittest.TestCase):
         self.assertEqual(equity[0], -300_000.0)
         self.assertAlmostEqual(equity[1], -22_437.84, places=2)
         self.assertAlmostEqual(equity[3], -19_787.34, places=2)
-        self.assertAlmostEqual(self.result.after_tax_equity_npv_eur, -41_370.23, places=2)
+        self.assertAlmostEqual(self.result.after_tax_equity_npv_eur, -101_368.00, places=2)
         self.assertIsNotNone(self.result.after_tax_equity_irr_fraction)
         assert self.result.after_tax_equity_irr_fraction is not None
         self.assertAlmostEqual(self.result.after_tax_equity_irr_fraction, 0.063145, places=6)

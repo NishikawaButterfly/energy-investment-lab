@@ -71,7 +71,13 @@ class ModifiedIrrWorkedExampleTests(unittest.TestCase):
 
     def test_mirr_works_on_equity_flows(self) -> None:
         financed = evaluate_financed_project(
-            worked_asset(), Loan(principal_eur=600_000.0, rate_fraction=0.06, tenor_years=5)
+            worked_asset(),
+            Loan(
+                principal_eur=600_000.0,
+                rate_fraction=0.06,
+                tenor_years=5,
+                cost_of_equity_fraction=0.11,
+            ),
         )
         mirr = modified_internal_rate_of_return(financed.equity_cash_flows_eur, 0.06, 0.04)
         self.assertIsNotNone(mirr)

@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "asset": {
     "name": "Meadowlark Solar Park (20 MW)",
     "project_life_years": 25,
@@ -18,7 +18,8 @@
   "loan": {
     "principal_eur": 7000000,
     "rate_fraction": 0.05,
-    "tenor_years": 15
+    "tenor_years": 15,
+    "cost_of_equity_fraction": 0.1
   },
   "fiscal": {
     "tax_rate_fraction": 0.25,

@@ -46,10 +46,10 @@ class RunCommandTests(CliTestCase):
         base = results["base"]
         self.assertAlmostEqual(base["project"]["npv_eur"], 7_875_341.10, places=2)
         self.assertAlmostEqual(base["project"]["irr_fraction"], 0.1337, places=4)
-        self.assertAlmostEqual(base["equity"]["npv_eur"], 8_733_000.20, places=2)
+        self.assertAlmostEqual(base["equity"]["npv_eur"], 5_219_522.90, places=2)
         self.assertAlmostEqual(base["after_tax"]["npv_eur"], 5_031_644.90, places=2)
         self.assertAlmostEqual(base["after_tax"]["irr_fraction"], 0.1133, places=4)
-        self.assertAlmostEqual(base["after_tax"]["equity_npv_eur"], 5_889_304.01, places=2)
+        self.assertAlmostEqual(base["after_tax"]["equity_npv_eur"], 3_126_921.88, places=2)
         self.assertAlmostEqual(base["mirr_fraction"], 0.0851, places=4)
         self.assertEqual(base["minimum_dscr"]["year"], 1)
         # 1,600,000 of operating cash less 162,500 of tax, over a payment of 674,396.01.
@@ -72,7 +72,7 @@ class RunCommandTests(CliTestCase):
         self.assertEqual(monte_carlo["runs"], 200)
         self.assertEqual(len(monte_carlo["npv_values_eur"]), 200)
         self.assertEqual(len(monte_carlo["irr_values_fraction"]), 200)
-        self.assertAlmostEqual(monte_carlo["npv_percentiles_eur"]["p50"], 5_495_485.08, places=2)
+        self.assertAlmostEqual(monte_carlo["npv_percentiles_eur"]["p50"], 2_832_495.39, places=2)
         self.assertEqual(monte_carlo["probability_npv_negative"], 0.0)
         self.assertEqual(monte_carlo["irr_defined_count"], 200)
         self.assertEqual(monte_carlo["irr_undefined_count"], 0)
@@ -92,7 +92,7 @@ class RunCommandTests(CliTestCase):
         # (1,672,575.33 - 249,627.42) / 1,555,378.37.
         tight = replace(
             load_scenario(SAMPLE_PATH),
-            loan=Loan(9_000_000.0, 0.05, 7),
+            loan=Loan(9_000_000.0, 0.05, 7, cost_of_equity_fraction=0.1),
             monte_carlo=None,
         )
         after_tax = evaluate_scenario(tight)
@@ -137,7 +137,7 @@ class RunCommandTests(CliTestCase):
             "equity NPV and IRR.",
             report,
         )
-        self.assertIn("| P50 | 5,495,485 EUR | 15.78% |", report)
+        self.assertIn("| P50 | 2,832,495 EUR | 15.78% |", report)
         self.assertIn(
             "The after-tax project NPV is 5,031,645 EUR at the 7.00% discount rate, "
             "so the case clears its hurdle.",
@@ -221,7 +221,7 @@ class ValidateCommandTests(CliTestCase):
         scenario_path.write_text(
             json.dumps(
                 {
-                    "schema_version": 1,
+                    "schema_version": 2,
                     "asset": {
                         "name": "Bare case",
                         "project_life_years": 1,
@@ -245,7 +245,7 @@ class ValidateCommandTests(CliTestCase):
     def test_validate_rejects_a_malformed_scenario_with_the_field_named(self) -> None:
         scenario_path = self.directory / "scenario.json"
         scenario_path.write_text(
-            '{"schema_version": 1, "asset": {"name": "x"}, "extra": 1}', encoding="utf-8"
+            '{"schema_version": 2, "asset": {"name": "x"}, "extra": 1}', encoding="utf-8"
         )
         with self.assertRaises(SystemExit) as caught:
             run_cli(["validate", "--scenario", str(scenario_path)])
