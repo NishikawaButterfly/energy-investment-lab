@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
 
 # PowerShell, the Windows default, reports only the exit code of a multi-line
@@ -55,3 +56,53 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e .
           python -m unittest discover -s tests
+
+  packaging:
+    name: Packaging
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Build the source archive and the wheel
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build
+      - name: Check that the wheel holds the whole package
+        run: |
+          git ls-files src/investlab | sed 's|^src/||' | sort > "$RUNNER_TEMP/expected"
+          python -m zipfile --list dist/*.whl | awk '$1 ~ /^investlab\// {print $1}' | sort > "$RUNNER_TEMP/shipped"
+          test -s "$RUNNER_TEMP/expected"
+          diff "$RUNNER_TEMP/expected" "$RUNNER_TEMP/shipped"
+      # The two environments live outside the checkout and nothing here sets
+      # PYTHONPATH, so the tests can only import the package that pip installed.
+      - name: Test the installed wheel
+        run: |
+          python -m venv "$RUNNER_TEMP/wheel"
+          "$RUNNER_TEMP/wheel/bin/python" -m pip install dist/*.whl
+          "$RUNNER_TEMP/wheel/bin/python" -c "import investlab; print(investlab.__file__); assert 'site-packages' in investlab.__file__"
+          "$RUNNER_TEMP/wheel/bin/python" -m unittest discover -s tests
+      - name: Run the commands of the README
+        run: |
+          "$RUNNER_TEMP/wheel/bin/investlab" validate --scenario sample-data/scenario.json
+          "$RUNNER_TEMP/wheel/bin/investlab" run --scenario sample-data/scenario.json --output "$RUNNER_TEMP/results"
+          test -s "$RUNNER_TEMP/results/results.json"
+          test -s "$RUNNER_TEMP/results/report.md"
+      - name: Test the source archive from its own files
+        run: |
+          mkdir "$RUNNER_TEMP/source"
+          tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP/source" --strip-components 1
+          python -m venv "$RUNNER_TEMP/sdist"
+          "$RUNNER_TEMP/sdist/bin/python" -m pip install dist/*.tar.gz
+          cd "$RUNNER_TEMP/source"
+          "$RUNNER_TEMP/sdist/bin/python" -c "import investlab; print(investlab.__file__); assert 'site-packages' in investlab.__file__"
+          "$RUNNER_TEMP/sdist/bin/python" -m unittest discover -s tests
+      - name: Check that the tag names this version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version=$("$RUNNER_TEMP/wheel/bin/python" -c "import investlab; print(investlab.__version__)")
+          echo "tag $GITHUB_REF_NAME, package $version"
+          test "$GITHUB_REF_NAME" = "v$version"
