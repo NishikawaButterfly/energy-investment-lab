@@ -481,7 +481,9 @@ and its after-tax project NPV would be -95,968.58 EUR instead of
 -72,657.23. That saving is already in the cash flows. The asset's
 discount rate should therefore be the return the project requires before
 any financing. A weighted average cost of capital built on an after-tax
-cost of debt would count the saving twice.
+cost of debt would count the saving twice. With a loan the report gives
+the after-tax project NPV without it as well, and the difference is what
+the saving is worth.
 
 **What the cost of equity stands for.** It is the yearly return equity
 requires with the loan in place, on the same footing as the cash flows it
