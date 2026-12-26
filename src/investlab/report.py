@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from investlab.debt import FinancedResult, evaluate_financed_project
+from investlab.debt import DscrRow, FinancedResult, evaluate_financed_project
 from investlab.fiscal import FiscalResult, evaluate_after_tax
 from investlab.io import SCENARIO_SCHEMA_VERSION, Scenario
 from investlab.metrics import levelized_cost, modified_internal_rate_of_return
@@ -40,6 +40,14 @@ class ScenarioEvaluation:
     lcoe_eur_per_mwh: float | None
     sensitivity: SensitivityResult | None
     monte_carlo: MonteCarloResult | None
+
+    @property
+    def minimum_dscr_row(self) -> DscrRow | None:
+        """The weakest year of the loan: after tax when fiscal rules exist."""
+
+        if self.fiscal_result is not None:
+            return self.fiscal_result.after_tax_minimum_dscr_row
+        return self.financed.minimum_dscr_row
 
 
 def evaluate_scenario(scenario: Scenario) -> ScenarioEvaluation:
@@ -101,6 +109,7 @@ def results_payload(evaluation: ScenarioEvaluation) -> dict[str, Any]:
 
     financed = evaluation.financed
     project = financed.project
+    tax_basis = "after_tax" if evaluation.fiscal_result is not None else "pre_tax"
     base: dict[str, Any] = {
         "project": {
             "npv_eur": project.npv_eur,
@@ -119,8 +128,9 @@ def results_payload(evaluation: ScenarioEvaluation) -> dict[str, Any]:
             "npv_eur": financed.equity_npv_eur,
             "irr_fraction": financed.equity_irr_fraction,
         }
-    if financed.minimum_dscr_row is not None:
-        base["minimum_dscr"] = asdict(financed.minimum_dscr_row)
+    minimum = evaluation.minimum_dscr_row
+    if minimum is not None:
+        base["minimum_dscr"] = {"tax_basis": tax_basis, **asdict(minimum)}
     if evaluation.fiscal_result is not None:
         taxed = evaluation.fiscal_result
         base["after_tax"] = {
@@ -148,6 +158,7 @@ def results_payload(evaluation: ScenarioEvaluation) -> dict[str, Any]:
     if evaluation.sensitivity is not None:
         payload["sensitivity"] = {
             "run_count": len(evaluation.sensitivity.rows),
+            "tax_basis": tax_basis,
             "rows": [asdict(row) for row in evaluation.sensitivity.rows],
         }
     if evaluation.monte_carlo is not None:
@@ -295,20 +306,20 @@ def _base_case_lines(evaluation: ScenarioEvaluation) -> list[str]:
         simple = taxed.after_tax_simple_payback_years
         discounted = taxed.after_tax_discounted_payback_years
         mirr_label = "MIRR (after-tax project flows)"
-        payback_suffix = "after tax"
+        tax_basis = "after tax"
     else:
         simple = project.simple_payback_years
         discounted = project.discounted_payback_years
         mirr_label = "MIRR (project flows)"
-        payback_suffix = "pre-tax"
+        tax_basis = "pre-tax"
     rows.append((mirr_label, _fraction_cell(evaluation.mirr_fraction)))
     simple_cell = "never" if simple is None else f"{simple:.2f} years"
     discounted_cell = "never" if discounted is None else f"{discounted:.2f} years"
-    rows.append((f"Simple payback ({payback_suffix})", simple_cell))
-    rows.append((f"Discounted payback ({payback_suffix})", discounted_cell))
-    minimum = financed.minimum_dscr_row
+    rows.append((f"Simple payback ({tax_basis})", simple_cell))
+    rows.append((f"Discounted payback ({tax_basis})", discounted_cell))
+    minimum = evaluation.minimum_dscr_row
     if minimum is not None:
-        rows.append(("Minimum DSCR", f"{minimum.dscr:.2f} (year {minimum.year})"))
+        rows.append((f"Minimum DSCR ({tax_basis})", f"{minimum.dscr:.2f} (year {minimum.year})"))
     if evaluation.lcoe_eur_per_mwh is not None:
         rows.append(("Levelized cost of energy", f"{evaluation.lcoe_eur_per_mwh:.2f} EUR/MWh"))
 
@@ -334,7 +345,8 @@ def _sensitivity_lines(evaluation: ScenarioEvaluation) -> list[str]:
     basis = "after-tax project" if evaluation.fiscal_result is not None else "pre-tax project"
     header: tuple[str, ...] = ("Variant", "NPV", "IRR", "MIRR", "Simple payback")
     if levered:
-        header = (*header, "Min DSCR")
+        dscr_basis = "after tax" if evaluation.fiscal_result is not None else "pre-tax"
+        header = (*header, f"Min DSCR ({dscr_basis})")
     rows: list[tuple[str, ...]] = []
     for row in result.rows:
         cells: tuple[str, ...] = (

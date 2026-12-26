@@ -76,6 +76,9 @@ holds results is never overwritten unless `--force` is passed.
 The MIRR uses the asset's discount rate as both the finance and the
 reinvestment rate. With fiscal rules the sensitivity table shows
 after-tax project metrics and the Monte Carlo collects the after-tax
-equity view; without them, the pre-tax equivalents. These are the same
+equity view; without them, the pre-tax equivalents. The minimum DSCR
+follows the same rule. The report names its tax basis in the label, and
+`results.json` in the `tax_basis` field, `after_tax` or `pre_tax`, of
+`minimum_dscr` and of the sensitivity block. These are the same
 conventions the sensitivity and Monte Carlo layers document — the CLI
 adds no arithmetic of its own.

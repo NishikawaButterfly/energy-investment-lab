@@ -19,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- With fiscal rules, the DSCR now counts the tax of the year in the cash
+  available for debt service. It was computed before tax, and neither the
+  report nor `results.json` said so. The sample's minimum goes from 2.37 to
+  2.13. The report names the tax basis next to the ratio; `results.json` has
+  it in a new `tax_basis` field of `minimum_dscr` and of the sensitivity
+  block (#45).
 - The package version in `pyproject.toml` and `investlab.__version__` now
   matches the v0.1.0 release; the tagged code still reported 0.0.1 (#18).
 

@@ -100,9 +100,12 @@ class LeveredReportTests(unittest.TestCase):
         )
         self.assertIn("| Equity NPV (pre-tax) | -97,974 EUR |", report)
         self.assertIn("| Equity IRR (pre-tax) | 4.70% |", report)
-        self.assertIn("| Minimum DSCR | 0.84 (year 1) |", report)
+        self.assertIn("| Minimum DSCR (pre-tax) | 0.84 (year 1) |", report)
         self.assertIn("The figures are pre-tax project metrics", report)
-        self.assertIn("| Variant | NPV | IRR | MIRR | Simple payback | Min DSCR |", report)
+        self.assertIn(
+            "| Variant | NPV | IRR | MIRR | Simple payback | Min DSCR (pre-tax) |", report
+        )
+        self.assertEqual(results_payload(evaluation)["sensitivity"]["tax_basis"], "pre_tax")
         # The -20% revenue variant never pays back, so its payback cell is a dash.
         self.assertIn("| energy sales\\*0.8 | -346,945 EUR | -0.26% | 3.49% | — | 0.63 |", report)
 

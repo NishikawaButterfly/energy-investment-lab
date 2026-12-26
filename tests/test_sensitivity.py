@@ -209,12 +209,28 @@ class BaseRowTests(unittest.TestCase):
         self.assertEqual(base.irr_fraction, direct.after_tax_irr_fraction)
         self.assertEqual(base.simple_payback_years, direct.after_tax_simple_payback_years)
         self.assertEqual(base.discounted_payback_years, direct.after_tax_discounted_payback_years)
-        assert direct.financed.minimum_dscr_row is not None
-        self.assertEqual(base.minimum_dscr, direct.financed.minimum_dscr_row.dscr)
+        assert direct.after_tax_minimum_dscr_row is not None
+        self.assertEqual(base.minimum_dscr, direct.after_tax_minimum_dscr_row.dscr)
         self.assertEqual(
             base.mirr_fraction,
             modified_internal_rate_of_return(direct.after_tax_cash_flows_eur, 0.08, 0.08),
         )
+
+    def test_the_minimum_dscr_counts_the_tax_when_there_are_fiscal_rules(self) -> None:
+        # 200,000 at 6% over 5 years pays 47,479.28 a year, 12,000 of it interest in
+        # year 1. The taxable result is 120,000 - 90,000 - 12,000 = 18,000, so the tax
+        # is 4,500 at 25% and 5,400 at 30%.
+        result = run_sensitivity(
+            worked_asset(),
+            spec_of(absolute("tax_rate", 0.3)),
+            loan=Loan(principal_eur=200_000.0, rate_fraction=0.06, tenor_years=5),
+            fiscal=worked_fiscal(),
+        )
+        base, taxed_more = result.rows
+        assert base.minimum_dscr is not None
+        assert taxed_more.minimum_dscr is not None
+        self.assertAlmostEqual(base.minimum_dscr, 115_500 / 47_479.28, places=6)
+        self.assertAlmostEqual(taxed_more.minimum_dscr, 114_600 / 47_479.28, places=6)
 
 
 class DirectionTests(unittest.TestCase):
@@ -349,12 +365,12 @@ class LeveredFiscalVariantTests(unittest.TestCase):
         assert self.result.base.minimum_dscr is not None
         self.assertLess(self.rate_up.minimum_dscr, self.result.base.minimum_dscr)
 
-    def test_half_the_principal_doubles_the_minimum_dscr(self) -> None:
+    def test_half_the_principal_does_not_double_the_minimum_dscr(self) -> None:
+        # Half the loan pays 71,218.92 a year, 18,000 of it interest in year 1. The
+        # taxable result goes from -6,000 to 12,000, so that year now pays 3,000 of
+        # tax: 117,000 / 71,218.92, and not twice the 0.8425 of the base.
         assert self.principal_down.minimum_dscr is not None
-        assert self.result.base.minimum_dscr is not None
-        self.assertAlmostEqual(
-            self.principal_down.minimum_dscr, 2 * self.result.base.minimum_dscr, places=10
-        )
+        self.assertAlmostEqual(self.principal_down.minimum_dscr, 1.6428, places=4)
 
     def test_a_higher_tax_rate_lowers_the_after_tax_npv(self) -> None:
         self.assertLess(self.tax_up.npv_eur, self.result.base.npv_eur)
@@ -365,12 +381,14 @@ class LeveredFiscalVariantTests(unittest.TestCase):
             worked_asset(), worked_fiscal(), replace(worked_loan(), rate_fraction=0.072)
         )
         self.assertEqual(self.rate_up.npv_eur, direct.after_tax_npv_eur)
-        assert direct.financed.minimum_dscr_row is not None
-        self.assertEqual(self.rate_up.minimum_dscr, direct.financed.minimum_dscr_row.dscr)
+        assert direct.after_tax_minimum_dscr_row is not None
+        self.assertEqual(self.rate_up.minimum_dscr, direct.after_tax_minimum_dscr_row.dscr)
 
     def test_a_levered_run_without_fiscal_rules_uses_the_pretax_project(self) -> None:
         result = run_sensitivity(
-            worked_asset(), spec_of(multiplier("loan_rate", 1.2)), loan=worked_loan()
+            worked_asset(),
+            spec_of(multiplier("loan_rate", 1.2), multiplier("loan_principal_eur", 0.5)),
+            loan=worked_loan(),
         )
         direct = evaluate_financed_project(worked_asset(), worked_loan())
         self.assertEqual(result.base.npv_eur, direct.project.npv_eur)
@@ -380,6 +398,11 @@ class LeveredFiscalVariantTests(unittest.TestCase):
         self.assertEqual(result.variants[0].npv_eur, result.base.npv_eur)
         assert result.variants[0].minimum_dscr is not None
         self.assertLess(result.variants[0].minimum_dscr, direct.minimum_dscr_row.dscr)
+        # Without tax, half the loan doubles the cover.
+        assert result.variants[1].minimum_dscr is not None
+        self.assertAlmostEqual(
+            result.variants[1].minimum_dscr, 2 * direct.minimum_dscr_row.dscr, places=10
+        )
 
 
 class InvalidVariantTests(unittest.TestCase):

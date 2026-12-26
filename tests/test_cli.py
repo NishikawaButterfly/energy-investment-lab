@@ -4,13 +4,15 @@ import json
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from dataclasses import replace
 from io import StringIO
 from pathlib import Path
 from typing import Any
 
 from investlab.cli import main
+from investlab.debt import Loan
 from investlab.io import load_scenario
-from investlab.report import evaluate_scenario, results_payload
+from investlab.report import evaluate_scenario, render_report, results_payload
 
 SAMPLE_PATH = Path(__file__).resolve().parent.parent / "sample-data" / "scenario.json"
 
@@ -50,11 +52,15 @@ class RunCommandTests(CliTestCase):
         self.assertAlmostEqual(base["after_tax"]["equity_npv_eur"], 5_889_304.01, places=2)
         self.assertAlmostEqual(base["mirr_fraction"], 0.0851, places=4)
         self.assertEqual(base["minimum_dscr"]["year"], 1)
-        self.assertAlmostEqual(base["minimum_dscr"]["dscr"], 2.3725, places=4)
+        # 1,600,000 of operating cash less 162,500 of tax, over a payment of 674,396.01.
+        self.assertAlmostEqual(base["minimum_dscr"]["dscr"], 2.1315, places=4)
+        self.assertAlmostEqual(base["minimum_dscr"]["cfads_eur"], 1_437_500.00, places=2)
+        self.assertEqual(base["minimum_dscr"]["tax_basis"], "after_tax")
         self.assertAlmostEqual(base["lcoe_eur_per_mwh"], 43.74, places=2)
 
         sensitivity = results["sensitivity"]
         self.assertEqual(sensitivity["run_count"], 6)
+        self.assertEqual(sensitivity["tax_basis"], "after_tax")
         by_label = {row["label"]: row for row in sensitivity["rows"]}
         self.assertTrue(by_label["base"]["is_base"])
         self.assertAlmostEqual(by_label["base"]["npv_eur"], base["after_tax"]["npv_eur"], places=9)
@@ -78,6 +84,41 @@ class RunCommandTests(CliTestCase):
         payload = results_payload(evaluate_scenario(load_scenario(SAMPLE_PATH)))
         self.assertEqual(written, json.loads(json.dumps(payload)))
 
+    def test_the_tax_can_move_the_weakest_year_of_a_loan(self) -> None:
+        # The sample with 9,000,000 at 5% over 7 years pays 1,555,378.37 a year.
+        # Before tax the weakest year is the first, 1,600,000 / 1,555,378.37.
+        # The tax grows as the interest that lowers it shrinks, from 137,500.00
+        # to 249,627.42, so after tax it is the seventh:
+        # (1,672,575.33 - 249,627.42) / 1,555,378.37.
+        tight = replace(
+            load_scenario(SAMPLE_PATH),
+            loan=Loan(9_000_000.0, 0.05, 7),
+            monte_carlo=None,
+        )
+        after_tax = evaluate_scenario(tight)
+        weakest = results_payload(after_tax)["base"]["minimum_dscr"]
+        self.assertEqual(weakest["year"], 7)
+        self.assertAlmostEqual(weakest["cfads_eur"], 1_422_947.91, places=2)
+        self.assertAlmostEqual(weakest["debt_service_eur"], 1_555_378.37, places=2)
+        self.assertAlmostEqual(weakest["dscr"], 0.9149, places=4)
+        self.assertEqual(weakest["tax_basis"], "after_tax")
+        report = render_report(after_tax, source_name="scenario.json")
+        self.assertIn("| Minimum DSCR (after tax) | 0.91 (year 7) |", report)
+        self.assertIn(
+            "| Variant | NPV | IRR | MIRR | Simple payback | Min DSCR (after tax) |", report
+        )
+        self.assertIn("| base | 4,881,618 EUR | 11.22% | 8.47% | 8.33 | 0.91 |", report)
+
+        before_tax = evaluate_scenario(replace(tight, fiscal=None))
+        weakest = results_payload(before_tax)["base"]["minimum_dscr"]
+        self.assertEqual(weakest["year"], 1)
+        self.assertAlmostEqual(weakest["dscr"], 1.0287, places=4)
+        self.assertEqual(weakest["tax_basis"], "pre_tax")
+        self.assertIn(
+            "| Minimum DSCR (pre-tax) | 1.03 (year 1) |",
+            render_report(before_tax, source_name="scenario.json"),
+        )
+
     def test_the_report_carries_the_committee_lines(self) -> None:
         output = self.directory / "results"
         self.run_sample(output)
@@ -85,10 +126,10 @@ class RunCommandTests(CliTestCase):
         self.assertIn("# Investment committee report: Meadowlark Solar Park (20 MW)", report)
         self.assertIn("| Project NPV (after tax) | 5,031,645 EUR |", report)
         self.assertIn("| Equity IRR (after tax) | 16.39% |", report)
-        self.assertIn("| Minimum DSCR | 2.37 (year 1) |", report)
+        self.assertIn("| Minimum DSCR (after tax) | 2.13 (year 1) |", report)
         self.assertIn("| Levelized cost of energy | 43.74 EUR/MWh |", report)
         self.assertIn(
-            "| energy sales\\*0.8 | 1,213,080 EUR | 8.11% | 7.41% | 10.49 | 1.78 |", report
+            "| energy sales\\*0.8 | 1,213,080 EUR | 8.11% | 7.41% | 10.49 | 1.69 |", report
         )
         self.assertIn(
             "The simulation ran 200 times with seed 12, varying the capex, the energy "

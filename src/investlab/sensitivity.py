@@ -103,8 +103,8 @@ class SensitivityRow:
 
     The NPV, IRR, and paybacks are the project-level numbers of the
     evaluation that produced the row: pre-tax without fiscal rules,
-    after-tax with them. The minimum DSCR is pre-tax and only present
-    when the evaluation is levered.
+    after-tax with them. The minimum DSCR has the same basis and is only
+    present when the evaluation is levered.
     """
 
     label: str
@@ -208,15 +208,15 @@ def _run(
         irr = project.irr_fraction
         simple = project.simple_payback_years
         discounted = project.discounted_payback_years
+        minimum = financed.minimum_dscr_row
     else:
         after_tax = evaluate_after_tax(asset, fiscal, loan)
-        financed = after_tax.financed
         cash_flows = after_tax.after_tax_cash_flows_eur
         npv = after_tax.after_tax_npv_eur
         irr = after_tax.after_tax_irr_fraction
         simple = after_tax.after_tax_simple_payback_years
         discounted = after_tax.after_tax_discounted_payback_years
-    minimum = financed.minimum_dscr_row
+        minimum = after_tax.after_tax_minimum_dscr_row
     return SensitivityRow(
         label=label,
         parameter=variant.parameter if variant is not None else None,
