@@ -318,7 +318,7 @@ class MonteCarloRateTests(unittest.TestCase):
 
 
 class MethodologyTests(unittest.TestCase):
-    """Read the published tables back and compare them with the model."""
+    """Read back what the document says about each view and compare it with the model."""
 
     def table(self, header: str) -> list[list[str]]:
         """Return the cells of the one table that has this header line."""
@@ -331,29 +331,6 @@ class MethodologyTests(unittest.TestCase):
                 break
             rows.append([cell.strip() for cell in line.strip("|").split("|")])
         return rows
-
-    def test_the_published_equity_tables_hold_these_numbers(self) -> None:
-        for header, table in (
-            (
-                "| Year | Project flow | Loan | Equity flow | 1/1.11^t | Discounted |",
-                PRE_TAX_TABLE,
-            ),
-            (
-                "| Year | Equity flow | Grant or tax | After-tax flow | 1/1.11^t | Discounted |",
-                AFTER_TAX_TABLE,
-            ),
-        ):
-            with self.subTest(header=header):
-                published = [[row[0], *row[3:]] for row in self.table(header)]
-                self.assertEqual(
-                    published,
-                    [
-                        [str(year), f"{flow:,.2f}", f"{factor:.6f}", f"{discounted:,.2f}"]
-                        for year, (factor, (flow, discounted)) in enumerate(
-                            zip(FACTORS, table, strict=True)
-                        )
-                    ],
-                )
 
     def test_each_view_states_the_flows_taxes_and_rate_behind_its_npv(self) -> None:
         result = evaluate_after_tax(worked_asset(), worked_fiscal(), worked_loan())

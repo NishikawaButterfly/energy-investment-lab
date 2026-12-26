@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A test reads the methodology and compares every figure in it with the model.
+  Before, a wrong digit in most of the document went unnoticed (#55).
+
 ## [0.2.0] - 2026-12-26
 
 Equity gets a rate of its own, so a scenario file with a loan needs one more
