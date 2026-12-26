@@ -182,9 +182,11 @@ principal is 142,437.84 − 36,000 = 106,437.84.
 
 ### DSCR
 
-CFADS (cash flow available for debt service) is the project operating
-cash flow: revenue minus opex, before any debt service. The DSCR of a
-year is CFADS divided by the debt service:
+CFADS (cash flow available for debt service) is the project cash flow of
+a year before any debt service: revenue minus opex, and minus the tax of
+the year when there are fiscal rules. The DSCR of a year is CFADS divided
+by the debt service. This example has no fiscal rules yet, so its cover
+is before tax:
 
 ```
 DSCR(1) = 120,000.00 / 142,437.84 = 0.8425
@@ -367,6 +369,29 @@ sit above their pre-tax counterparts, and the simple after-tax payback
 shortens to 7.3604 years — though the project still misses the 8%
 hurdle. The discounted payback still never happens.
 
+### DSCR after tax
+
+The tax is paid out of the same cash that repays the loan, so the cover
+divides what is left after it. The debt service is the 142,437.84 EUR of
+the amortization table:
+
+| Year | Net flow | Tax | CFADS | DSCR |
+|-----:|---------:|----:|------:|-----:|
+| 1 | 120,000.00 | 0.00 | 120,000.00 | 0.8425 |
+| 2 | 122,400.00 | 0.00 | 122,400.00 | 0.8593 |
+| 3 | 124,848.00 | 2,197.50 | 122,650.50 | 0.8611 |
+| 4 | 127,344.96 | 5,419.07 | 121,925.89 | 0.8560 |
+| 5 | 129,891.86 | 7,957.33 | 121,934.52 | 0.8561 |
+
+Year 5's CFADS is 121,934.524 at full precision, one cent less than the
+rounded columns give.
+
+The weakest year is still the first, which pays no tax. With another loan
+it can move. The interest shrinks as the loan is repaid, so the tax grows,
+and a loan that looks covered before tax can fall short in its last years.
+The sample scenario with 9,000,000 EUR at 5% over 7 years has a minimum of
+1.03 before tax, in year 1, and of 0.91 after it, in year 7.
+
 With a zero tax rate and no grant the fiscal evaluation reproduces every
 pre-tax number exactly.
 
@@ -386,7 +411,8 @@ Every run goes through the same evaluation entry points a direct call
 would use, so a sensitivity row can never disagree with a direct
 evaluation — the tests assert the base row equals one exactly. Each
 flat row carries the NPV, IRR, MIRR, both paybacks, and, when levered,
-the minimum DSCR; the base row is flagged. The MIRR uses the evaluated
+the minimum DSCR, all of them after tax when there are fiscal rules; the
+base row is flagged. The MIRR uses the evaluated
 asset's discount rate as both the finance and the reinvestment rate —
 the documented defaults — so a `discount_rate` variant moves them too.
 

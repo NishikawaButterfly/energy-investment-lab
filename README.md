@@ -19,8 +19,8 @@ year-by-year table, NPV, IRR, simple and discounted payback), the debt
 layer (annuity amortization, equity cash flows and returns, DSCR with
 the minimum year flagged), the fiscal layer (corporate tax with
 straight-line depreciation, capital grants, unlimited loss carryforward,
-and the after-tax metrics), standalone metrics (MIRR with explicit
-finance and reinvestment rates, and levelized cost from an energy
+and the after-tax metrics, DSCR included), standalone metrics (MIRR with
+explicit finance and reinvestment rates, and levelized cost from an energy
 profile with degradation - LCOE, or LCOS for storage), and one-at-a-time
 sensitivities (a capped spec of single-parameter variants rerun through
 the same evaluations, base row flagged). The method and a worked example
