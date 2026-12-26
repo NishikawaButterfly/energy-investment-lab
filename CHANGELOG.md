@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
+Equity gets a rate of its own, so a scenario file with a loan needs one more
+field. With a loan, the equity NPVs of 0.1.0 were discounted at the project's
+rate; with fiscal rules, its DSCR left out the tax.
+
 ### Added
 
 - The report and `results.json` state who pays the capex at year 0: the loan, the
@@ -86,5 +92,6 @@ investment advice.
 - Methodology and CLI documentation, and the Meadowlark Solar Park sample
   scenario (#9, #14).
 
-[Unreleased]: https://github.com/NishikawaButterfly/energy-investment-lab/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/NishikawaButterfly/energy-investment-lab/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/NishikawaButterfly/energy-investment-lab/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/NishikawaButterfly/energy-investment-lab/releases/tag/v0.1.0
