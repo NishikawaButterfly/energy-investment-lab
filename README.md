@@ -55,6 +55,9 @@ sensitivity table, the Monte Carlo percentiles, and the caveats.
 `investlab validate --scenario FILE` checks a scenario file without
 evaluating it.
 
+[CHANGELOG.md](CHANGELOG.md) lists what changed in each release, and
+[docs/releases.md](docs/releases.md) says how to install and check one.
+
 ## Development
 
 Python 3.12 or newer, no runtime dependencies.

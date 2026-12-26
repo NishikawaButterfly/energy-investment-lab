@@ -23,4 +23,4 @@ updates:
       # adjacent lines, and separate bumps of neighbouring pins conflict once
       # either one merges. Runtime dependencies stay out of this group.
       dev-tools:
-        patterns: [coverage, mypy, ruff]
+        patterns: [build, coverage, cyclonedx-bom, mypy, ruff]
