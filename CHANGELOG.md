@@ -53,6 +53,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   block (#45).
 - The package version in `pyproject.toml` and `investlab.__version__` now
   matches the v0.1.0 release; the tagged code still reported 0.0.1 (#18).
+- The source archive now holds the sample scenario, the documentation and the
+  changelog that its own tests read. CI installs the wheel and the source archive
+  and tests both (#52).
 
 ## [0.1.0] - 2026-08-02
 

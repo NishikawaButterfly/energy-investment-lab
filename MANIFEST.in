@@ -1,0 +1,9 @@
+# The source archive holds what its own tests read: the sample scenario, the
+# methodology and the changelog. The packaging job runs them from the archive.
+graft tests
+graft sample-data
+graft docs
+include CHANGELOG.md
+
+global-exclude *.py[cod]
+global-exclude __pycache__
