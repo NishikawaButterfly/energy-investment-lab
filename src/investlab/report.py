@@ -127,6 +127,7 @@ def results_payload(evaluation: ScenarioEvaluation) -> dict[str, Any]:
         base["equity"] = {
             "npv_eur": financed.equity_npv_eur,
             "irr_fraction": financed.equity_irr_fraction,
+            "cost_of_equity_fraction": financed.equity_discount_rate_fraction,
         }
     minimum = evaluation.minimum_dscr_row
     if minimum is not None:
@@ -271,6 +272,7 @@ def _assumption_rows(scenario: Scenario) -> list[tuple[str, ...]]:
         rows.append(("Loan principal", _eur(loan.principal_eur)))
         rows.append(("Loan rate", _percent(loan.rate_fraction)))
         rows.append(("Loan tenor", f"{loan.tenor_years} years"))
+        rows.append(("Cost of equity", _percent(loan.cost_of_equity_fraction)))
     if scenario.fiscal is not None:
         fiscal = scenario.fiscal
         rows.append(("Tax rate", _percent(fiscal.tax_rate_fraction)))
@@ -327,13 +329,19 @@ def _base_case_lines(evaluation: ScenarioEvaluation) -> list[str]:
     headline_npv = taxed.after_tax_npv_eur if taxed is not None else project.npv_eur
     basis = "after-tax project" if taxed is not None else "project"
     verdict = "clears" if headline_npv > 0 else "does not clear"
-    lines = _table(("Metric", "Value"), rows)
-    lines.append("")
-    lines.append(
+    closing = (
         f"The {basis} NPV is {_eur(headline_npv)} at the {_percent(rate)} discount "
         f"rate, so the case {verdict} its hurdle. The MIRR uses that same rate as "
         "both the finance and the reinvestment rate."
     )
+    if financed.loan is not None:
+        closing += (
+            " Every equity NPV in this report is discounted at the "
+            f"{_percent(financed.equity_discount_rate_fraction)} cost of equity instead."
+        )
+    lines = _table(("Metric", "Value"), rows)
+    lines.append("")
+    lines.append(closing)
     return lines
 
 

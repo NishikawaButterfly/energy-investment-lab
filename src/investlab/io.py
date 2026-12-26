@@ -31,7 +31,10 @@ from investlab.models import Asset, RevenueStream
 from investlab.montecarlo import Distribution, Distributions, Normal, Triangular, Uniform
 from investlab.sensitivity import SensitivitySpec, SensitivitySpecError, SensitivityVariant
 
-SCENARIO_SCHEMA_VERSION = 1
+SCENARIO_SCHEMA_VERSION = 2
+# Version 2 only added the cost of equity to the loan block, so a version 1
+# scenario without a loan means the same and still loads.
+_VERSION_WITHOUT_COST_OF_EQUITY = 1
 _MAX_SCENARIO_BYTES = 1_000_000
 
 _ROOT_KEYS = {
@@ -53,7 +56,7 @@ _ASSET_KEYS = {
     "discount_rate_fraction",
 }
 _REVENUE_KEYS = {"name", "year_one_amount_eur", "escalation_fraction_per_year"}
-_LOAN_KEYS = {"principal_eur", "rate_fraction", "tenor_years"}
+_LOAN_KEYS = {"principal_eur", "rate_fraction", "tenor_years", "cost_of_equity_fraction"}
 _FISCAL_KEYS = {"tax_rate_fraction", "depreciation_years", "grant_eur"}
 _ENERGY_KEYS = {"year_one_energy_mwh", "degradation_fraction_per_year"}
 _SENSITIVITY_KEYS = {"variants"}
@@ -208,11 +211,17 @@ def _parse_asset(data: dict[str, Any]) -> Asset:
 
 def _parse_loan(data: dict[str, Any]) -> Loan:
     _reject_unknown_keys(data, "loan", _LOAN_KEYS)
+    if "cost_of_equity_fraction" not in data:
+        raise ScenarioFileError(
+            "loan.cost_of_equity_fraction is required; the asset's discount rate does "
+            "not price the risk the loan adds to equity"
+        )
     with _model_errors("loan"):
         return Loan(
             principal_eur=_number(data, "loan", "principal_eur"),
             rate_fraction=_number(data, "loan", "rate_fraction"),
             tenor_years=_integer(data, "loan", "tenor_years"),
+            cost_of_equity_fraction=_number(data, "loan", "cost_of_equity_fraction"),
         )
 
 
@@ -324,12 +333,27 @@ def _parse_monte_carlo(data: dict[str, Any]) -> MonteCarloBlock:
     return MonteCarloBlock(distributions=distributions, runs=runs, seed=seed)
 
 
+def _check_schema_version(root: dict[str, Any]) -> None:
+    version = root.get("schema_version")
+    if version == _VERSION_WITHOUT_COST_OF_EQUITY:
+        if "loan" in root:
+            raise ScenarioFileError(
+                f"a scenario with a loan needs schema_version {SCENARIO_SCHEMA_VERSION}, "
+                f"which adds loan.cost_of_equity_fraction; received {version!r}"
+            )
+    elif version != SCENARIO_SCHEMA_VERSION:
+        raise ScenarioFileError(
+            f"schema_version must be {SCENARIO_SCHEMA_VERSION}; received {version!r}"
+        )
+
+
 def load_scenario(path: str | Path) -> Scenario:
     """Load one JSON scenario document without side effects.
 
     The read is bounded, duplicate keys are rejected, and every field
-    error names the offending field with its full path. The optional
-    blocks come back as ``None`` when absent. Rules that span two blocks
+    error names the offending field with its full path. A version 1
+    document loads only when it has no loan. The optional blocks come
+    back as ``None`` when absent. Rules that span two blocks
     — a loan larger than the capex, a sensitivity parameter the
     evaluation does not support — are enforced by the evaluation entry
     points, not here.
@@ -345,11 +369,7 @@ def load_scenario(path: str | Path) -> Scenario:
         raise ScenarioFileError(f"invalid scenario JSON: {exc}") from exc
     root = _mapping(payload, "scenario")
     _reject_unknown_keys(root, "scenario", _ROOT_KEYS)
-    if root.get("schema_version") != SCENARIO_SCHEMA_VERSION:
-        raise ScenarioFileError(
-            f"schema_version must be {SCENARIO_SCHEMA_VERSION}; "
-            f"received {root.get('schema_version')!r}"
-        )
+    _check_schema_version(root)
     if "asset" not in root:
         raise ScenarioFileError("asset is required")
     asset = _parse_asset(_mapping(root["asset"], "asset"))

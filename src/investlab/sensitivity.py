@@ -16,7 +16,8 @@ are given.
 
 The MIRR of every row uses the evaluated asset's discount rate as both
 the finance and the reinvestment rate — the documented default rates —
-so a ``discount_rate`` variant moves them too.
+so a ``discount_rate`` variant moves them too. No column of a row depends
+on the loan's cost of equity, so it is not a parameter.
 
 This module never touches files. The rows are flat dataclasses ready
 for the CSV writer that a later layer will own.

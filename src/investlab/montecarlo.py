@@ -255,6 +255,7 @@ def _evaluate(
     only a loan, the pre-tax equity view; with neither, the unlevered
     project. The equity view equals the project view whenever there is
     no loan, so the collected metric is always the investor's return.
+    With a loan the NPV is at the loan's cost of equity in every draw.
     """
 
     if fiscal is not None:

@@ -200,28 +200,59 @@ model flags exactly that, which is the point of computing it.
 ### Equity cash flows
 
 Equity puts in capex minus principal at year 0 and receives each year's
-project cash flow minus the debt service:
+project cash flow minus the debt service. The lender is paid first and
+equity takes what is left, so this stream is riskier than the project's
+and has a discount rate of its own: the loan's cost of equity. It is an
+input with no default, and an evaluation with a loan is refused without
+it. [The project view and the equity view](#the-project-view-and-the-equity-view)
+says what the rate has to stand for.
+
+With a cost of equity of 11%, and every cell rounded to cents:
+
+| Year | Project flow | Loan | Equity flow | 1/1.11^t | Discounted |
+|-----:|-------------:|-----:|------------:|---------:|-----------:|
+| 0 | -1,000,000.00 | 600,000.00 | -400,000.00 | 1.000000 | -400,000.00 |
+| 1 | 120,000.00 | -142,437.84 | -22,437.84 | 0.900901 | -20,214.27 |
+| 2 | 122,400.00 | -142,437.84 | -20,037.84 | 0.811622 | -16,263.16 |
+| 3 | 124,848.00 | -142,437.84 | -17,589.84 | 0.731191 | -12,861.54 |
+| 4 | 127,344.96 | -142,437.84 | -15,092.88 | 0.658731 | -9,942.15 |
+| 5 | 129,891.86 | -142,437.84 | -12,545.98 | 0.593451 | -7,445.43 |
+| 6 | 132,489.70 | 0.00 | 132,489.70 | 0.534641 | 70,834.40 |
+| 7 | 135,139.49 | 0.00 | 135,139.49 | 0.481658 | 65,091.07 |
+| 8 | 137,842.28 | 0.00 | 137,842.28 | 0.433926 | 59,813.42 |
+| 9 | 140,599.13 | 0.00 | 140,599.13 | 0.390925 | 54,963.68 |
+| 10 | 143,411.11 | 0.00 | 143,411.11 | 0.352184 | 50,507.17 |
 
 ```
-year 0:      -1,000,000 + 600,000            = -400,000.00
-year 1:      120,000.00 - 142,437.84         = -22,437.84
-years 2..5:  still negative, DSCR below one
-year 6:      132,489.70 (debt fully repaid)
+equity NPV = -400,000.00 - 20,214.27 - ... + 50,507.17 = -165,516.81 EUR
 ```
 
-Discounting the equity stream at the same 8% gives an equity NPV of
--97,973.55 EUR. The stream has exactly one sign change (negative through
-year 5, positive from year 6), so a unique equity IRR exists:
+Spot check by another route. At 11% the project flows alone are worth
+-239,081.22. The loan brings in 600,000 at year 0 and costs five payments
+worth 142,437.84 × 3.695897 = 526,435.59 today, where 3.695897 is
+(1 − 1.11⁻⁵) / 0.11. So the equity NPV is -239,081.22 + 600,000 −
+526,435.59 = -165,516.81.
+
+Discounted at the project's 8% the same stream would be worth -97,973.55
+EUR, 67,543.26 more, because that rate leaves out the risk of being paid
+after the lender.
+
+The stream has exactly one sign change (negative through year 5, positive
+from year 6), so a unique equity IRR exists:
 
 ```
 equity IRR = 4.7013%
 ```
 
-Borrowing at 6% against a project earning 5.13% drags the equity return
-below the project return — leverage amplifies in both directions.
+The IRR does not depend on the cost of equity. It is what the case earns
+for its owner, and 4.70% against a required 11% agrees with the negative
+NPV. Borrowing at 6% against a project earning 5.13% drags the equity
+return below the project return — leverage amplifies in both directions.
 
 Without a loan, the financed evaluation reproduces the unlevered project
-numbers exactly, with empty debt tables.
+numbers exactly, with empty debt tables. Equity then owns the whole
+project, so its rate is the project's and there is no cost of equity to
+state.
 
 ## Levelized cost (LCOE and LCOS)
 
@@ -355,19 +386,40 @@ taxes over the whole life add up to 75,444.33 EUR.
 
 Each after-tax cash flow is the pre-tax flow, plus the grant at year 0,
 minus the tax of the year. The after-tax NPV is therefore the pre-tax
-NPV plus the grant minus the present value of the tax column, which
-discounted at 8% is 43,396.68 EUR:
+NPV plus the grant minus the present value of the tax column. That column
+is worth 43,396.68 EUR at the project's 8% and 35,851.19 EUR at the 11%
+cost of equity:
 
 ```
-after-tax NPV        = -129,260.55 + 100,000 - 43,396.68 = -72,657.23 EUR
-after-tax equity NPV =  -97,973.55 + 100,000 - 43,396.68 = -41,370.23 EUR
+after-tax NPV        = -129,260.55 + 100,000 - 43,396.68 =  -72,657.23 EUR
+after-tax equity NPV = -165,516.81 + 100,000 - 35,851.19 = -101,368.00 EUR
 ```
+
+The equity view again, year by year:
+
+| Year | Equity flow | Grant or tax | After-tax flow | 1/1.11^t | Discounted |
+|-----:|------------:|-------------:|---------------:|---------:|-----------:|
+| 0 | -400,000.00 | 100,000.00 | -300,000.00 | 1.000000 | -300,000.00 |
+| 1 | -22,437.84 | 0.00 | -22,437.84 | 0.900901 | -20,214.27 |
+| 2 | -20,037.84 | 0.00 | -20,037.84 | 0.811622 | -16,263.16 |
+| 3 | -17,589.84 | -2,197.50 | -19,787.34 | 0.731191 | -14,468.33 |
+| 4 | -15,092.88 | -5,419.07 | -20,511.95 | 0.658731 | -13,511.86 |
+| 5 | -12,545.98 | -7,957.33 | -20,503.32 | 0.593451 | -12,167.72 |
+| 6 | 132,489.70 | -10,622.42 | 121,867.27 | 0.534641 | 65,155.22 |
+| 7 | 135,139.49 | -11,284.87 | 123,854.62 | 0.481658 | 59,655.62 |
+| 8 | 137,842.28 | -11,960.57 | 125,881.71 | 0.433926 | 54,623.41 |
+| 9 | 140,599.13 | -12,649.78 | 127,949.34 | 0.390925 | 50,018.57 |
+| 10 | 143,411.11 | -13,352.78 | 130,058.33 | 0.352184 | 45,804.53 |
+
+Every cell is rounded from full precision. In years 5, 6, and 9 the
+after-tax flow is a cent away from the sum of the rounded cells beside
+it, and the last column adds up to -101,367.99, a cent above the NPV.
 
 Year 0 improves by the grant (the project now spends 900,000, the equity
 300,000), so the after-tax IRR of 6.1952% and equity IRR of 6.3145% both
 sit above their pre-tax counterparts, and the simple after-tax payback
-shortens to 7.3604 years — though the project still misses the 8%
-hurdle. The discounted payback still never happens.
+shortens to 7.3604 years — though the project still misses its 8% hurdle
+and equity its 11%. The discounted payback still never happens.
 
 ### DSCR after tax
 
@@ -395,6 +447,81 @@ The sample scenario with 9,000,000 EUR at 5% over 7 years has a minimum of
 With a zero tax rate and no grant the fiscal evaluation reproduces every
 pre-tax number exactly.
 
+## The project view and the equity view
+
+One evaluation answers two questions. The project view asks what the
+asset is worth, whoever pays for it. The equity view asks what is left
+for the owner once the lender has been paid. Each discounts its own cash
+flows at its own rate, so the two NPVs are not two estimates of the same
+thing.
+
+| View | Cash flows | Taxes | Rate |
+|:-----|:-----------|:------|:-----|
+| Project, pre-tax | Capex at year 0, then revenue minus opex | None | The asset's discount rate |
+| Project, after tax | The same, plus the grant at year 0 | The tax of each year | The asset's discount rate |
+| Equity, pre-tax | The pre-tax project flows, plus the principal at year 0, minus the debt service | None | The loan's cost of equity |
+| Equity, after tax | The same, plus the grant at year 0 | The same tax of each year | The loan's cost of equity |
+
+Without a loan the equity rows are the project rows, at the asset's
+discount rate. The discounted payback, the levelized cost, and the MIRR
+of the report and the sensitivity table are project figures and use the
+asset's discount rate as well.
+
+**Taxes.** There is one tax bill, and both after-tax views pay it. It is
+the bill of the financed entity, which deducts loan interest, so the loan
+does reach the after-tax project view, through the tax alone. Without the
+loan the example would pay 103,491.63 EUR of tax instead of 75,444.33,
+and its after-tax project NPV would be -95,968.58 EUR instead of
+-72,657.23. That saving is already in the cash flows. The asset's
+discount rate should therefore be the return the project requires before
+any financing. A weighted average cost of capital built on an after-tax
+cost of debt would count the saving twice.
+
+**What the cost of equity stands for.** It is the yearly return equity
+requires with the loan in place, on the same footing as the cash flows it
+discounts: nominal when the escalations carry inflation, and after
+corporate tax but before the investor's own taxes, because corporate tax
+is the only tax the model charges. The model takes the number as given
+and does not compare it with the discount rate. With a loan rate below the
+discount rate, expect a cost of equity above it. In the simplest setting,
+with no tax, Modigliani and Miller's second proposition gives
+
+```
+cost of equity = project rate + (project rate - loan rate) * debt / equity
+               = 8% + (8% - 6%) * 600,000 / 400,000 = 11%
+```
+
+at the year-0 split, which is where the 11% of the example comes from.
+
+**One rate for both equity NPVs.** Since the cost of equity is a return
+after corporate tax, the after-tax equity NPV is the one whose cash flows
+and rate match. The pre-tax equity NPV keeps the same rate and reads as
+the same case with no tax and no grant, so the grant and the taxes
+explain all of the difference between the two. A second, pre-tax rate
+would add nothing: the pre-tax rate consistent with an after-tax one is
+the rate that gives the after-tax value back, and it is generally not the
+after-tax rate grossed up by the tax rate (IAS 36, BCZ85 and BC94). When
+a case has no fiscal rules, enter the return required on cash flows that
+carry no tax.
+
+**One rate for every year.** As the loan is repaid, less debt stands ahead
+of equity and the return it requires falls, so strictly the rate changes
+from year to year (Esty 1999; Cooper and Nyborg 2018). A single rate is
+the usual simplification, and the one this model makes.
+
+References:
+
+- F. Modigliani and M. H. Miller, "The Cost of Capital, Corporation
+  Finance and the Theory of Investment", American Economic Review 48(3),
+  1958, pp. 261-297.
+- B. C. Esty, "Improved Techniques for Valuing Large-Scale Projects",
+  Journal of Project Finance 5(1), 1999, pp. 9-25.
+- I. A. Cooper and K. G. Nyborg, "Consistent valuation of project finance
+  and LBOs using the flows-to-equity method", European Financial
+  Management 24(1), 2018, pp. 34-52.
+- IASB, IAS 36 Impairment of Assets, Basis for Conclusions, BCZ85 and
+  BC94.
+
 ## One-at-a-time sensitivities
 
 A sensitivity spec is an ordered list of variants, each changing exactly
@@ -415,6 +542,8 @@ the minimum DSCR, all of them after tax when there are fiscal rules; the
 base row is flagged. The MIRR uses the evaluated
 asset's discount rate as both the finance and the reinvestment rate —
 the documented defaults — so a `discount_rate` variant moves them too.
+None of these columns depends on the loan's cost of equity, so it is not
+one of the parameters.
 
 ### Worked example, continued
 
@@ -464,6 +593,12 @@ high)`, or `Triangular(low, mode, high)` — and every run multiplies the
 deterministic value by a fresh draw, rebuilds the asset through the same
 validation as a hand-written one, and evaluates it through the existing
 engine, debt, and fiscal layers. Nothing is recomputed differently.
+
+**The collected view.** Every run records the owner's NPV and IRR: the
+equity view with a loan, the project view without one, after tax whenever
+there are fiscal rules. With a loan the NPV is at the loan's cost of
+equity, which stays the same in every run even though a drawn capex
+changes how much equity puts in.
 
 **The seed is mandatory.** An unseeded simulation cannot be re-run to
 the same numbers, so none of its figures can be checked — and a figure

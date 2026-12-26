@@ -12,16 +12,16 @@ A scenario is a single JSON object. The `asset` block is required; every
 other block is optional, and the run evaluates exactly what is present.
 The shipped example, [sample-data/scenario.json](../sample-data/scenario.json),
 describes a fictional 20 MW solar asset with a 12,000,000 EUR capex, a
-7,000,000 EUR loan, a 25% tax rate, an energy profile, a five-variant
-sensitivity spec, and a 200-run Monte Carlo block — a positive-NPV base
-case, deliberately contrasting with the failing worked example in
-[methodology.md](methodology.md).
+7,000,000 EUR loan with a 10% cost of equity, a 25% tax rate, an energy
+profile, a five-variant sensitivity spec, and a 200-run Monte Carlo
+block — a positive-NPV base case, deliberately contrasting with the
+failing worked example in [methodology.md](methodology.md).
 
 | Block | Meaning |
 |:------|:--------|
-| `schema_version` | Always `1`. |
+| `schema_version` | `2`. A version `1` scenario still loads if it has no loan. |
 | `asset` | Name, project life, capex, revenue streams, fixed opex, escalations, discount rate. |
-| `loan` | Principal, rate, and tenor of a single annuity loan. |
+| `loan` | Principal, rate, and tenor of a single annuity loan, and the cost of equity that goes with it. |
 | `fiscal` | Tax rate, straight-line depreciation years, optional capital grant. |
 | `energy` | Year-1 energy and degradation, enabling the levelized cost. |
 | `sensitivity` | An ordered list of one-at-a-time variants. |
@@ -33,6 +33,21 @@ or `triangular` and that kind's parameters — the same closed set the
 Monte Carlo layer documents. The seed is required in the file for the
 same reason it is required in the code: an unseeded simulation cannot be
 re-run to the same numbers, so none of its figures can be checked.
+
+A loan has to come with a cost of equity, `cost_of_equity_fraction`: the
+yearly return equity requires with that loan in place, after corporate
+tax. There is no default. Equity is paid after the lender, and the
+asset's discount rate does not price that risk, so a loan without the
+field is refused:
+
+```
+error: loan.cost_of_equity_fraction is required; the asset's discount rate does not price the risk the loan adds to equity
+```
+
+Version 1 of the scenario had no such field and discounted equity at the
+asset's discount rate. To bring a version 1 scenario with a loan up to
+date, set `schema_version` to `2` and add `cost_of_equity_fraction` to
+the `loan` block.
 
 Loading is deliberately strict. The file has a one-megabyte cap,
 duplicate JSON keys are rejected, and an unknown key or a wrong type
@@ -60,7 +75,9 @@ block when present, and writes two artifacts into the output directory:
 - `results.json` — every computed number: the base-case metrics, the
   full sensitivity table, and the Monte Carlo summary with its seed, run
   count, and the raw per-run values, so any summary figure can be
-  recomputed and checked.
+  recomputed and checked. With a loan, `base.equity` also states the cost
+  of equity behind every equity NPV in the file. The file carries the
+  current `schema_version`, whichever version the scenario had.
 - `report.md` — a short committee-style report: the asset in two
   sentences, the assumptions, the base case, the sensitivity table, the
   Monte Carlo percentiles with the seed stated, and the caveats.
@@ -72,6 +89,12 @@ published with atomic replaces, and an output directory that already
 holds results is never overwritten unless `--force` is passed.
 
 ## Conventions the numbers follow
+
+Project NPVs are discounted at the asset's discount rate. Equity NPVs,
+the Monte Carlo's included, are discounted at the loan's cost of equity;
+without a loan the equity view is the project view, at the asset's
+discount rate. The [methodology](methodology.md#the-project-view-and-the-equity-view)
+lists the cash flows, taxes, and rate of each view.
 
 The MIRR uses the asset's discount rate as both the finance and the
 reinvestment rate. With fiscal rules the sensitivity table shows
