@@ -2,9 +2,10 @@
 
 This document explains how the engine turns an asset description into a
 cash-flow table and the core metrics, using one worked example with round
-numbers. Every figure below was computed by hand with the formulas shown,
-and the test suite asserts these exact digits. If the code and this
-document ever disagree, one of them is wrong.
+numbers. Every figure below follows from the formulas shown. A test reads
+this file and compares each figure with the one the model gives, at the
+precision printed, so a digit copied wrong fails it. What it cannot find
+is a formula that is wrong here and in the code alike.
 
 ## The cash-flow table
 
