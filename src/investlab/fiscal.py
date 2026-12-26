@@ -157,6 +157,10 @@ def evaluate_after_tax(asset: Asset, fiscal: Fiscal, loan: Loan | None = None) -
     project NPV is at the asset's discount rate and the equity NPV at the
     equity rate of the financed evaluation. With a zero tax rate and no
     grant the after-tax numbers reproduce the pre-tax numbers exactly.
+
+    A loan and a grant that add up to more than the capex are refused:
+    year 0 has nothing else to pay, so the rest would reach equity as if
+    the project had earned it.
     """
 
     if fiscal.depreciation_years > asset.project_life_years:
@@ -165,6 +169,15 @@ def evaluate_after_tax(asset: Asset, fiscal: Fiscal, loan: Loan | None = None) -
         raise ValueError("grant_eur must be less than the asset capex_eur")
 
     financed = evaluate_financed_project(asset, loan)
+    if loan is not None:
+        # To the cent: as floats, amounts that add up to the capex can end up above it.
+        excess = round(loan.principal_eur + fiscal.grant_eur - asset.capex_eur, 2)
+        if excess > 0:
+            raise ValueError(
+                f"loan principal_eur ({loan.principal_eur:,.2f}) and grant_eur "
+                f"({fiscal.grant_eur:,.2f}) must not add up to more than the asset "
+                f"capex_eur ({asset.capex_eur:,.2f})"
+            )
     rows = build_fiscal_rows(financed, fiscal, asset.capex_eur)
     project_flows = [financed.project.rows[0].net_cash_flow_eur + fiscal.grant_eur]
     equity_flows = [financed.equity_cash_flows_eur[0] + fiscal.grant_eur]

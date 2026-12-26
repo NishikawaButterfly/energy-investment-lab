@@ -22,7 +22,7 @@ failing worked example in [methodology.md](methodology.md).
 | `schema_version` | `2`. A version `1` scenario still loads if it has no loan. |
 | `asset` | Name, project life, capex, revenue streams, fixed opex, escalations, discount rate. |
 | `loan` | Principal, rate, and tenor of a single annuity loan, and the cost of equity that goes with it. |
-| `fiscal` | Tax rate, straight-line depreciation years, optional capital grant. |
+| `fiscal` | Tax rate, straight-line depreciation years, optional capital grant. The grant and a loan may not add up to more than the capex. |
 | `energy` | Year-1 energy and degradation, enabling the levelized cost. |
 | `sensitivity` | An ordered list of one-at-a-time variants. |
 | `monte_carlo` | Runs, the mandatory seed, and one multiplier distribution per uncertain input. |
@@ -75,12 +75,14 @@ block when present, and writes two artifacts into the output directory:
 - `results.json` — every computed number: the base-case metrics, the
   full sensitivity table, and the Monte Carlo summary with its seed, run
   count, and the raw per-run values, so any summary figure can be
-  recomputed and checked. With a loan, `base.equity` also states the cost
-  of equity behind every equity NPV in the file. The file carries the
+  recomputed and checked. `base.funding` holds what the loan, the grant
+  and equity pay of the capex. With a loan, `base.equity` also states the
+  cost of equity behind every equity NPV in the file. The file carries the
   current `schema_version`, whichever version the scenario had.
 - `report.md` — a short committee-style report: the asset in two
-  sentences, the assumptions, the base case, the sensitivity table, the
-  Monte Carlo percentiles with the seed stated, and the caveats.
+  sentences, the assumptions, who pays the capex, the base case, the
+  sensitivity table, the Monte Carlo percentiles with the seed stated,
+  and the caveats.
 
 Both artifacts render from one evaluation, so they cannot disagree, and
 neither embeds a timestamp: the same scenario file always produces

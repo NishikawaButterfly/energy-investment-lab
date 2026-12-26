@@ -100,6 +100,15 @@ def evaluate_scenario(scenario: Scenario) -> ScenarioEvaluation:
     )
 
 
+def _funding(scenario: Scenario) -> dict[str, float]:
+    """What the loan, the grant and equity pay of the capex at year 0."""
+
+    loan = scenario.loan.principal_eur if scenario.loan is not None else 0.0
+    grant = scenario.fiscal.grant_eur if scenario.fiscal is not None else 0.0
+    equity = max(0.0, scenario.asset.capex_eur - loan - grant)
+    return {"loan_eur": loan, "grant_eur": grant, "equity_eur": equity}
+
+
 def results_payload(evaluation: ScenarioEvaluation) -> dict[str, Any]:
     """Every computed number as one JSON-ready dictionary.
 
@@ -111,6 +120,7 @@ def results_payload(evaluation: ScenarioEvaluation) -> dict[str, Any]:
     project = financed.project
     tax_basis = "after_tax" if evaluation.fiscal_result is not None else "pre_tax"
     base: dict[str, Any] = {
+        "funding": _funding(evaluation.scenario),
         "project": {
             "npv_eur": project.npv_eur,
             "irr_fraction": project.irr_fraction,
@@ -287,6 +297,15 @@ def _assumption_rows(scenario: Scenario) -> list[tuple[str, ...]]:
     return rows
 
 
+def _funding_rows(scenario: Scenario) -> list[tuple[str, ...]]:
+    capex = scenario.asset.capex_eur
+    funding = _funding(scenario)
+    sources = [("Loan", funding["loan_eur"]), ("Grant", funding["grant_eur"])]
+    rows = [source for source in sources if source[1]]
+    rows += [("Equity", funding["equity_eur"]), ("Capex", capex)]
+    return [(name, _eur(amount), _percent(amount / capex)) for name, amount in rows]
+
+
 def _base_case_lines(evaluation: ScenarioEvaluation) -> list[str]:
     financed = evaluation.financed
     project = financed.project
@@ -448,6 +467,14 @@ def render_report(evaluation: ScenarioEvaluation, source_name: str) -> str:
     lines.append("## Assumptions")
     lines.append("")
     lines.extend(_table(("Item", "Value"), _assumption_rows(evaluation.scenario)))
+    lines.append("")
+    lines.append("## Funding")
+    lines.append("")
+    lines.append("Who pays the capex at year 0.")
+    lines.append("")
+    lines.extend(
+        _table(("Source", "Amount", "Share of the capex"), _funding_rows(evaluation.scenario))
+    )
     lines.append("")
     lines.append("## Base case")
     lines.append("")
