@@ -31,11 +31,16 @@ class ScenarioEvaluation:
     exist and the pre-tax project flows otherwise, with the asset's
     discount rate as both the finance and the reinvestment rate — the
     same convention the sensitivity layer documents.
+
+    The after-tax project figures count the tax that the loan's interest
+    saves. ``after_tax_npv_without_loan_eur`` does not: it is the NPV of
+    the same case with no loan, or ``None`` without fiscal rules.
     """
 
     scenario: Scenario
     financed: FinancedResult
     fiscal_result: FiscalResult | None
+    after_tax_npv_without_loan_eur: float | None
     mirr_fraction: float | None
     lcoe_eur_per_mwh: float | None
     sensitivity: SensitivityResult | None
@@ -70,10 +75,14 @@ def evaluate_scenario(scenario: Scenario) -> ScenarioEvaluation:
         if fiscal_result is not None
         else financed.project.cash_flows_eur
     )
+    without_loan = evaluate_after_tax(asset, fiscal) if fiscal is not None else None
     return ScenarioEvaluation(
         scenario=scenario,
         financed=financed,
         fiscal_result=fiscal_result,
+        after_tax_npv_without_loan_eur=(
+            without_loan.after_tax_npv_eur if without_loan is not None else None
+        ),
         mirr_fraction=modified_internal_rate_of_return(
             cash_flows, asset.discount_rate_fraction, asset.discount_rate_fraction
         ),
@@ -146,6 +155,7 @@ def results_payload(evaluation: ScenarioEvaluation) -> dict[str, Any]:
         taxed = evaluation.fiscal_result
         base["after_tax"] = {
             "npv_eur": taxed.after_tax_npv_eur,
+            "npv_without_loan_eur": evaluation.after_tax_npv_without_loan_eur,
             "irr_fraction": taxed.after_tax_irr_fraction,
             "simple_payback_years": taxed.after_tax_simple_payback_years,
             "discounted_payback_years": taxed.after_tax_discounted_payback_years,
@@ -319,6 +329,9 @@ def _base_case_lines(evaluation: ScenarioEvaluation) -> list[str]:
         rows.append(("Equity IRR (pre-tax)", _fraction_cell(financed.equity_irr_fraction)))
     if taxed is not None:
         rows.append(("Project NPV (after tax)", _eur(taxed.after_tax_npv_eur)))
+        without_loan = evaluation.after_tax_npv_without_loan_eur
+        if financed.loan is not None and without_loan is not None:
+            rows.append(("Project NPV (after tax, without the loan)", _eur(without_loan)))
         rows.append(("Project IRR (after tax)", _fraction_cell(taxed.after_tax_irr_fraction)))
         rows.append(("Equity NPV (after tax)", _eur(taxed.after_tax_equity_npv_eur)))
         rows.append(
@@ -358,6 +371,11 @@ def _base_case_lines(evaluation: ScenarioEvaluation) -> list[str]:
             " Every equity NPV in this report is discounted at the "
             f"{_percent(financed.equity_discount_rate_fraction)} cost of equity instead."
         )
+        if taxed is not None:
+            closing += (
+                " The after-tax project figures count the tax that the loan's interest "
+                "saves; the NPV without the loan does not."
+            )
     lines = _table(("Metric", "Value"), rows)
     lines.append("")
     lines.append(closing)
@@ -495,8 +513,8 @@ def render_report(evaluation: ScenarioEvaluation, source_name: str) -> str:
         "model no real project or market."
     )
     lines.append(
-        "- The scope is the unlevered project and the levered equity view of a "
-        "single asset on an annual grid; nothing finer than a year is represented."
+        "- The scope is a single asset on an annual grid, seen as a project and as "
+        "equity; nothing finer than a year is represented."
     )
     lines.append(
         "- Inflation has no knob of its own: nominal effects enter only through the "

@@ -152,6 +152,40 @@ class TaxedReportTests(unittest.TestCase):
         self.assertIsNotNone(payload["base"]["after_tax"])
         self.assertIsNone(payload["base"]["equity"])
 
+    def test_with_a_loan_the_after_tax_project_npv_is_given_without_it_too(self) -> None:
+        """The interest saves tax, so the project figure depends on the loan."""
+        fiscal = Fiscal(tax_rate_fraction=0.25, depreciation_years=10, grant_eur=100_000.0)
+        loan = Loan(
+            principal_eur=600_000.0,
+            rate_fraction=0.06,
+            tenor_years=5,
+            cost_of_equity_fraction=0.11,
+        )
+        evaluation = evaluate_scenario(scenario_with(loan=loan, fiscal=fiscal))
+        report = render_report(evaluation, source_name="levered.json")
+
+        # Both figures are in docs/methodology.md, "The project view and the equity view".
+        self.assertIn(
+            "| Project NPV (after tax) | -72,657 EUR |\n"
+            "| Project NPV (after tax, without the loan) | -95,969 EUR |\n",
+            report,
+        )
+        self.assertIn("count the tax that the loan's interest saves", report)
+        self.assertNotIn("unlevered", report)
+        after_tax = results_payload(evaluation)["base"]["after_tax"]
+        self.assertAlmostEqual(after_tax["npv_eur"], -72_657.23, places=2)
+        self.assertAlmostEqual(after_tax["npv_without_loan_eur"], -95_968.58, places=2)
+
+    def test_without_a_loan_there_is_one_after_tax_project_npv(self) -> None:
+        fiscal = Fiscal(tax_rate_fraction=0.25, depreciation_years=10, grant_eur=100_000.0)
+        evaluation = evaluate_scenario(scenario_with(fiscal=fiscal))
+        report = render_report(evaluation, source_name="taxed.json")
+
+        self.assertNotIn("without the loan", report)
+        self.assertNotIn("interest saves", report)
+        after_tax = results_payload(evaluation)["base"]["after_tax"]
+        self.assertEqual(after_tax["npv_without_loan_eur"], after_tax["npv_eur"])
+
     def test_a_project_basis_monte_carlo_is_labelled_as_such(self) -> None:
         block = MonteCarloBlock(
             distributions=Distributions(opex=Uniform(1.0, 1.0)), runs=10, seed=3

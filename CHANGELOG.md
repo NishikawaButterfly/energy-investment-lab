@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The report and `results.json` state who pays the capex at year 0: the loan, the
   grant and equity (#48).
+- With a loan and fiscal rules, they also give the after-tax project NPV without
+  the loan. The one with it counts the tax that the interest saves, and the report
+  called it unlevered (#50).
 
 ### Changed
 
