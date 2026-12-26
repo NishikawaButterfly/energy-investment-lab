@@ -341,6 +341,12 @@ the taxable base left after loss relief, and the same tax reduces both
 the project and the equity cash flow of that year: one entity, one tax
 bill.
 
+A loan and a grant cannot add up to more than the capex. Year 0 has
+nothing else to pay, so the rest would reach equity as if the project had
+earned it; the evaluation refuses such a case, to the cent. What the two
+leave is what equity pays: in the example below, 1,000,000 − 600,000 −
+100,000 = 300,000 EUR.
+
 Inflation deliberately has no knob of its own. The asset already
 escalates every revenue stream and the fixed opex independently, so
 nominal (inflated) cash flows are expressed there; a global inflation

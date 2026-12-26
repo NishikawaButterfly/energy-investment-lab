@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The report and `results.json` state who pays the capex at year 0: the loan, the
+  grant and equity (#48).
+
 ### Changed
 
 - **Breaking:** with a loan, the equity NPV before tax, after tax and in the
@@ -34,6 +39,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A loan and a grant that add up to more than the capex are refused, also in a
+  sensitivity variant and in a simulated draw. What was left over went to equity
+  at year 0 as if the project had earned it (#48).
 - With fiscal rules, the DSCR now counts the tax of the year in the cash
   available for debt service. It was computed before tax, and neither the
   report nor `results.json` said so. The sample's minimum goes from 2.37 to
