@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking:** with a loan, the equity NPV before tax, after tax and in the
+  Monte Carlo is discounted at the loan's own cost of equity instead of the
+  asset's discount rate. A loan without one is refused (#39). To update:
+  - In a scenario file with a `loan` block, set `schema_version` to `2` and add
+    `cost_of_equity_fraction` to the block: the yearly return equity requires
+    with that loan in place, after corporate tax, as a fraction, so `0.11` is
+    eleven percent. A version 1 file without a loan needs no change.
+  - In Python, pass `cost_of_equity_fraction` to `Loan`; it has no default.
+  - To get the old equity NPVs back, set it to the asset's discount rate.
+
+  This does not move the project NPVs, the IRRs, the paybacks, the DSCR or the
+  sensitivity table. `results.json` now reports `schema_version` 2 and states
+  the rate as `base.equity.cost_of_equity_fraction`; `report.md` lists it among
+  the assumptions. The methodology sets out the cash flows, taxes and rate of
+  the project view and of the equity view.
 - The README intro now describes the CLI and the report as shipped features
   rather than future plans (#18).
 - Development tools (coverage, mypy, ruff) updated to newer releases; the
