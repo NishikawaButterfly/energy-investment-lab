@@ -11,7 +11,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from math import isfinite
 
-from investlab.debt import FinancedResult, Loan, evaluate_financed_project
+from investlab.debt import (
+    DscrRow,
+    FinancedResult,
+    Loan,
+    build_dscr_rows,
+    evaluate_financed_project,
+)
 from investlab.engine import _payback_years, internal_rate_of_return
 from investlab.models import Asset
 from investlab.rates import present_value
@@ -91,6 +97,8 @@ class FiscalResult:
     after_tax_equity_cash_flows_eur: tuple[float, ...]
     after_tax_equity_npv_eur: float
     after_tax_equity_irr_fraction: float | None
+    after_tax_dscr_rows: tuple[DscrRow, ...]
+    after_tax_minimum_dscr_row: DscrRow | None
 
 
 def build_fiscal_rows(
@@ -144,8 +152,10 @@ def evaluate_after_tax(asset: Asset, fiscal: Fiscal, loan: Loan | None = None) -
 
     The grant is received at year 0 and each operating year pays the tax
     from its table row, on both the project and the equity view — one
-    entity, one tax bill. With a zero rate and no grant the after-tax
-    numbers reproduce the pre-tax numbers exactly.
+    entity, one tax bill. The debt service is paid out of what the tax
+    leaves, so the DSCR divides the after-tax project cash flow. With a
+    zero rate and no grant the after-tax numbers reproduce the pre-tax
+    numbers exactly.
     """
 
     if fiscal.depreciation_years > asset.project_life_years:
@@ -160,6 +170,7 @@ def evaluate_after_tax(asset: Asset, fiscal: Fiscal, loan: Loan | None = None) -
     for row in rows:
         project_flows.append(row.operating_result_eur - row.tax_eur)
         equity_flows.append(financed.equity_cash_flows_eur[row.year] - row.tax_eur)
+    dscr_rows = build_dscr_rows(financed.amortization, project_flows)
     return FiscalResult(
         financed=financed,
         fiscal=fiscal,
@@ -174,4 +185,6 @@ def evaluate_after_tax(asset: Asset, fiscal: Fiscal, loan: Loan | None = None) -
         after_tax_equity_cash_flows_eur=tuple(equity_flows),
         after_tax_equity_npv_eur=present_value(asset.discount_rate_fraction, equity_flows),
         after_tax_equity_irr_fraction=internal_rate_of_return(equity_flows),
+        after_tax_dscr_rows=dscr_rows,
+        after_tax_minimum_dscr_row=min(dscr_rows, key=lambda row: row.dscr, default=None),
     )

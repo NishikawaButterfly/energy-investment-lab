@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from math import isfinite
 
@@ -67,8 +68,9 @@ class AmortizationRow:
 class DscrRow:
     """Debt service cover for one year while the loan is outstanding.
 
-    CFADS is the project operating cash flow of the year: revenue minus
-    opex, before any debt service.
+    CFADS is the project cash flow of the year before any debt service:
+    revenue minus opex, and minus the tax of the year in the rows of an
+    after-tax evaluation.
     """
 
     year: int
@@ -81,8 +83,9 @@ class DscrRow:
 class FinancedResult:
     """The levered view of a project: debt schedule, equity flows, and DSCR.
 
-    Without a loan the equity numbers equal the project numbers exactly
-    and the debt tables are empty.
+    Everything here is before tax, the DSCR included. Without a loan the
+    equity numbers equal the project numbers exactly and the debt tables
+    are empty.
     """
 
     project: ProjectResult
@@ -128,6 +131,26 @@ def build_amortization(loan: Loan) -> tuple[AmortizationRow, ...]:
     return tuple(rows)
 
 
+def build_dscr_rows(
+    amortization: Sequence[AmortizationRow], cash_flows_eur: Sequence[float]
+) -> tuple[DscrRow, ...]:
+    """Divide the cash flow of each year with debt service by that service.
+
+    ``cash_flows_eur`` holds the project cash flows from year 0 on, before
+    debt service. The tax basis of the cover is the basis of those flows.
+    """
+
+    return tuple(
+        DscrRow(
+            year=row.year,
+            cfads_eur=cash_flows_eur[row.year],
+            debt_service_eur=row.payment_eur,
+            dscr=cash_flows_eur[row.year] / row.payment_eur,
+        )
+        for row in amortization
+    )
+
+
 def evaluate_financed_project(asset: Asset, loan: Loan | None = None) -> FinancedResult:
     """Evaluate the project with an optional loan drawn in full at year 0.
 
@@ -157,24 +180,14 @@ def evaluate_financed_project(asset: Asset, loan: Loan | None = None) -> Finance
     amortization = build_amortization(loan)
     service_by_year = {row.year: row.payment_eur for row in amortization}
     equity_cash_flows = [project.rows[0].net_cash_flow_eur + loan.principal_eur]
-    dscr_rows: list[DscrRow] = []
     for row in project.rows[1:]:
-        service = service_by_year.get(row.year, 0.0)
-        equity_cash_flows.append(row.net_cash_flow_eur - service)
-        if service > 0:
-            dscr_rows.append(
-                DscrRow(
-                    year=row.year,
-                    cfads_eur=row.net_cash_flow_eur,
-                    debt_service_eur=service,
-                    dscr=row.net_cash_flow_eur / service,
-                )
-            )
+        equity_cash_flows.append(row.net_cash_flow_eur - service_by_year.get(row.year, 0.0))
+    dscr_rows = build_dscr_rows(amortization, project.cash_flows_eur)
     return FinancedResult(
         project=project,
         loan=loan,
         amortization=amortization,
-        dscr_rows=tuple(dscr_rows),
+        dscr_rows=dscr_rows,
         minimum_dscr_row=min(dscr_rows, key=lambda row: row.dscr),
         equity_cash_flows_eur=tuple(equity_cash_flows),
         equity_npv_eur=present_value(asset.discount_rate_fraction, equity_cash_flows),

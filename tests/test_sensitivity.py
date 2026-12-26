@@ -209,6 +209,8 @@ class BaseRowTests(unittest.TestCase):
         self.assertEqual(base.irr_fraction, direct.after_tax_irr_fraction)
         self.assertEqual(base.simple_payback_years, direct.after_tax_simple_payback_years)
         self.assertEqual(base.discounted_payback_years, direct.after_tax_discounted_payback_years)
+        assert direct.after_tax_minimum_dscr_row is not None
+        self.assertEqual(base.minimum_dscr, direct.after_tax_minimum_dscr_row.dscr)
         self.assertEqual(
             base.mirr_fraction,
             modified_internal_rate_of_return(direct.after_tax_cash_flows_eur, 0.08, 0.08),
@@ -379,8 +381,8 @@ class LeveredFiscalVariantTests(unittest.TestCase):
             worked_asset(), worked_fiscal(), replace(worked_loan(), rate_fraction=0.072)
         )
         self.assertEqual(self.rate_up.npv_eur, direct.after_tax_npv_eur)
-        assert direct.financed.minimum_dscr_row is not None
-        self.assertEqual(self.rate_up.minimum_dscr, direct.financed.minimum_dscr_row.dscr)
+        assert direct.after_tax_minimum_dscr_row is not None
+        self.assertEqual(self.rate_up.minimum_dscr, direct.after_tax_minimum_dscr_row.dscr)
 
     def test_a_levered_run_without_fiscal_rules_uses_the_pretax_project(self) -> None:
         result = run_sensitivity(

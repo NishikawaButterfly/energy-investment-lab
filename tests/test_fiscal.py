@@ -101,6 +101,8 @@ class ZeroTaxPathTests(unittest.TestCase):
         self.assertEqual(result.after_tax_discounted_payback_years, pre.discounted_payback_years)
         self.assertEqual(result.after_tax_equity_cash_flows_eur, pre.cash_flows_eur)
         self.assertEqual([row.tax_eur for row in result.rows], [0.0] * 10)
+        self.assertEqual(result.after_tax_dscr_rows, ())
+        self.assertIsNone(result.after_tax_minimum_dscr_row)
 
     def test_the_levered_equity_is_reproduced_exactly(self) -> None:
         result = evaluate_after_tax(
@@ -112,6 +114,8 @@ class ZeroTaxPathTests(unittest.TestCase):
         self.assertEqual(result.after_tax_equity_irr_fraction, pre.equity_irr_fraction)
         self.assertEqual(result.after_tax_cash_flows_eur, pre.project.cash_flows_eur)
         self.assertEqual(result.after_tax_npv_eur, pre.project.npv_eur)
+        self.assertEqual(result.after_tax_dscr_rows, pre.dscr_rows)
+        self.assertEqual(result.after_tax_minimum_dscr_row, pre.minimum_dscr_row)
 
 
 class WorkedFiscalTableTests(unittest.TestCase):
@@ -134,6 +138,19 @@ class WorkedFiscalTableTests(unittest.TestCase):
         self.assertEqual(row.taxable_base_eur, 0.0)
         self.assertEqual(row.tax_eur, 0.0)
         self.assertAlmostEqual(row.loss_carryforward_eur, 6_000.00, places=2)
+
+    def test_the_dscr_divides_what_the_tax_leaves(self) -> None:
+        rows = self.result.after_tax_dscr_rows
+        self.assertEqual([row.year for row in rows], [1, 2, 3, 4, 5])
+        cfads = (120_000.00, 122_400.00, 122_650.50, 121_925.89, 121_934.52)
+        covers = (0.8425, 0.8593, 0.8611, 0.8560, 0.8561)
+        for row, cfads_eur, dscr in zip(rows, cfads, covers, strict=True):
+            self.assertAlmostEqual(row.cfads_eur, cfads_eur, places=2)
+            self.assertAlmostEqual(row.debt_service_eur, 142_437.84, places=2)
+            self.assertAlmostEqual(row.dscr, dscr, places=4)
+        # Year 1 pays no tax, so the weakest year is the one before tax too.
+        self.assertEqual(self.result.after_tax_minimum_dscr_row, rows[0])
+        self.assertEqual(self.result.financed.minimum_dscr_row, rows[0])
 
     def test_year_two_is_absorbed_by_the_carried_loss(self) -> None:
         row = self.result.rows[1]
