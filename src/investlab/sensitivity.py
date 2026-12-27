@@ -10,8 +10,9 @@ disagree with a direct evaluation.
 
 The parameter names an evaluation supports are ``capex_eur``,
 ``discount_rate``, and ``opex_eur``, plus the name of every revenue
-stream (varying its year-1 amount or price), plus ``loan_principal_eur`` and
-``loan_rate`` when a loan is given and ``tax_rate`` when fiscal rules
+stream (varying its year-1 amount or price), plus ``energy_mwh``, the energy
+of year 1, when a revenue has a price per MWh, plus ``loan_principal_eur``
+and ``loan_rate`` when a loan is given and ``tax_rate`` when fiscal rules
 are given.
 
 The MIRR of every row uses the evaluated asset's discount rate as both
@@ -38,7 +39,10 @@ MAX_TOTAL_RUNS = 32
 _ASSET_PARAMETERS = ("capex_eur", "discount_rate", "opex_eur")
 _LOAN_PARAMETERS = ("loan_principal_eur", "loan_rate")
 _FISCAL_PARAMETERS = ("tax_rate",)
-_RESERVED_PARAMETERS = frozenset(_ASSET_PARAMETERS + _LOAN_PARAMETERS + _FISCAL_PARAMETERS)
+_ENERGY_PARAMETER = "energy_mwh"
+_RESERVED_PARAMETERS = frozenset(
+    (*_ASSET_PARAMETERS, _ENERGY_PARAMETER, *_LOAN_PARAMETERS, *_FISCAL_PARAMETERS)
+)
 
 ValueMode = Literal["multiplier", "absolute"]
 _VALUE_MODES: tuple[ValueMode, ...] = ("multiplier", "absolute")
@@ -149,6 +153,8 @@ def supported_parameters(
                 "sensitivity parameter"
             )
         names.append(stream.name)
+    if asset.revenues_that_follow_the_energy:
+        names.append(_ENERGY_PARAMETER)
     if loan is not None:
         names.extend(_LOAN_PARAMETERS)
     if fiscal is not None:
@@ -175,6 +181,9 @@ def _apply_variant(
         asset = replace(asset, discount_rate_fraction=rate)
     elif parameter == "opex_eur":
         asset = replace(asset, fixed_opex_eur=_resolved(asset.fixed_opex_eur, variant))
+    elif asset.energy is not None and parameter == _ENERGY_PARAMETER:
+        energy = _resolved(asset.energy.year_one_energy_mwh, variant)
+        asset = replace(asset, energy=replace(asset.energy, year_one_energy_mwh=energy))
     elif loan is not None and parameter == "loan_principal_eur":
         loan = replace(loan, principal_eur=_resolved(loan.principal_eur, variant))
     elif loan is not None and parameter == "loan_rate":
@@ -252,6 +261,10 @@ def run_sensitivity(
 
     supported = supported_parameters(asset, loan, fiscal)
     for variant in spec.variants:
+        if variant.parameter == _ENERGY_PARAMETER and _ENERGY_PARAMETER not in supported:
+            raise SensitivitySpecError(
+                f"{_ENERGY_PARAMETER} changes no result: no revenue has a price per MWh"
+            )
         if variant.parameter not in supported:
             raise SensitivitySpecError(
                 f"unknown sensitivity parameter {variant.parameter!r}; "

@@ -491,5 +491,33 @@ class PricedRevenueTests(unittest.TestCase):
                 self.assertAlmostEqual(row.npv_eur, expected, places=6)
 
 
+class EnergyVariantTests(unittest.TestCase):
+    ENERGY = EnergyProfile(year_one_energy_mwh=2_000.0, degradation_fraction_per_year=0.005)
+    SOLD = replace(
+        worked_asset(), revenues=(PricedRevenue("energy sales", 75.0, 0.02),), energy=ENERGY
+    )
+
+    def test_a_variant_changes_the_energy_of_the_first_year(self) -> None:
+        less = replace(self.ENERGY, year_one_energy_mwh=1_800.0)
+        expected = evaluate_project(replace(self.SOLD, energy=less)).npv_eur
+        spec = spec_of(multiplier("energy_mwh", 0.9), absolute("energy_mwh", 1_800.0))
+        for row in run_sensitivity(self.SOLD, spec).variants:
+            with self.subTest(row):
+                self.assertAlmostEqual(row.npv_eur, expected, places=6)
+
+    def test_an_energy_that_no_revenue_follows_is_refused(self) -> None:
+        for asset in (worked_asset(), replace(worked_asset(), energy=self.ENERGY)):
+            with self.assertRaisesRegex(
+                SensitivitySpecError,
+                "energy_mwh changes no result: no revenue has a price per MWh",
+            ):
+                run_sensitivity(asset, spec_of(multiplier("energy_mwh", 0.9)))
+
+    def test_no_revenue_can_have_the_name_of_the_energy(self) -> None:
+        asset = replace(self.SOLD, revenues=(PricedRevenue("energy_mwh", 75.0),))
+        with self.assertRaisesRegex(SensitivitySpecError, "'energy_mwh' collides"):
+            run_sensitivity(asset, spec_of(multiplier("capex_eur", 0.9)))
+
+
 if __name__ == "__main__":
     unittest.main()

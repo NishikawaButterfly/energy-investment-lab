@@ -620,6 +620,7 @@ one parameter — as a multiplier on the base value or an absolute
 replacement — while everything else stays at base. The parameters are
 `capex_eur`, `discount_rate`, and `opex_eur`, plus every revenue
 stream's year-1 amount or price addressed by the stream's name, plus
+`energy_mwh`, the energy of year 1, when a revenue has a price per MWh, plus
 `loan_principal_eur` and `loan_rate` when the evaluation has a loan and
 `tax_rate` when it has fiscal rules. Base and variants together are
 capped at 32 runs, and unknown parameters are rejected with the exact
@@ -676,14 +677,22 @@ pays back — its IRR turns negative and both paybacks vanish.
 
 ## Monte Carlo simulation
 
-Uncertainty enters as dimensionless multipliers on three inputs: the
-capex, any revenue stream's year-1 amount or price (picked by name), and the
-fixed opex. Each uncertain input gets one distribution from a closed
-set — `Normal(mean, stddev)` truncated below at a floor, `Uniform(low,
-high)`, or `Triangular(low, mode, high)` — and every run multiplies the
-deterministic value by a fresh draw, rebuilds the asset through the same
-validation as a hand-written one, and evaluates it through the existing
-engine, debt, and fiscal layers. Nothing is recomputed differently.
+Uncertainty enters as dimensionless multipliers on four inputs: the
+capex, any revenue stream's year-1 amount or price (picked by name), the
+fixed opex, and the energy of year 1. Each uncertain input gets one
+distribution from a closed set — `Normal(mean, stddev)` truncated below
+at a floor, `Uniform(low, high)`, or `Triangular(low, mode, high)` — and
+every run multiplies the deterministic value by a fresh draw, rebuilds
+the asset through the same validation as a hand-written one, and
+evaluates it through the existing engine, debt, and fiscal layers.
+Nothing is recomputed differently.
+
+**The energy.** One draw moves the energy of every year by the same
+factor. That is the uncertainty of the yield estimate, which stays with the
+asset for its whole life. The weather makes each year differ from the others
+as well, and the model does not draw that. An energy that no revenue follows
+is refused, both here and in the sensitivities: it would change no result,
+and the reader could take that for an answer.
 
 **The collected view.** Every run records the owner's NPV and IRR: the
 equity view with a loan, the project view without one, after tax whenever

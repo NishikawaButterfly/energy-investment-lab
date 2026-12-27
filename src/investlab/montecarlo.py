@@ -2,10 +2,11 @@
 
 Uncertainty is expressed as dimensionless multipliers drawn from a small
 closed set of distributions and applied to the deterministic inputs:
-the capex, any revenue stream's year-1 amount or price (by name), and the
-fixed opex. Every draw builds a perturbed asset, revalidated by the same
-rules as any hand-written asset, and evaluates it through the existing
-entry points — nothing in the simulation recomputes a cash flow.
+the capex, any revenue stream's year-1 amount or price (by name), the
+fixed opex, and the energy of year 1. Every draw builds a perturbed asset,
+revalidated by the same rules as any hand-written asset, and evaluates it
+through the existing entry points — nothing in the simulation recomputes a
+cash flow.
 
 The seed is a required argument on purpose: an unseeded simulation
 cannot be reproduced, so its numbers cannot be checked, and a number
@@ -130,8 +131,9 @@ class Distributions:
     """Which uncertain inputs vary, and how.
 
     Each field carries an optional multiplier distribution for one
-    deterministic input: the capex, the fixed opex, and any revenue
-    stream's year-1 amount or price, keyed by its name. A parameter
+    deterministic input: the capex, the fixed opex, any revenue
+    stream's year-1 amount or price, keyed by its name, and the energy
+    of year 1, which moves every year of the yield. A parameter
     without a distribution keeps its deterministic value. At least one
     parameter must vary — a simulation of nothing is a mistake.
     """
@@ -139,9 +141,11 @@ class Distributions:
     capex: Distribution | None = None
     opex: Distribution | None = None
     revenue_by_name: Mapping[str, Distribution] = field(default_factory=dict)
+    energy: Distribution | None = None
 
     def __post_init__(self) -> None:
-        if self.capex is None and self.opex is None and not self.revenue_by_name:
+        single = (self.capex, self.opex, self.energy)
+        if single == (None, None, None) and not self.revenue_by_name:
             raise ValueError("at least one distribution is required")
         for name in self.revenue_by_name:
             if not name.strip():
@@ -225,8 +229,8 @@ def _perturbed_asset(asset: Asset, distributions: Distributions, rng: Random) ->
     """One draw: the asset with every uncertain input multiplied by its sample.
 
     The draw order is fixed — capex first, then the revenue streams in
-    the order they appear on the asset, then opex — so a seed always
-    consumes the random stream the same way.
+    the order they appear on the asset, then opex, then the energy — so
+    a seed always consumes the random stream the same way.
     """
 
     capex = asset.capex_eur
@@ -242,7 +246,13 @@ def _perturbed_asset(asset: Asset, distributions: Distributions, rng: Random) ->
     opex = asset.fixed_opex_eur
     if distributions.opex is not None:
         opex = asset.fixed_opex_eur * distributions.opex.sample(rng)
-    return replace(asset, capex_eur=capex, revenues=tuple(revenues), fixed_opex_eur=opex)
+    energy = asset.energy
+    if energy is not None and distributions.energy is not None:
+        year_one = energy.year_one_energy_mwh * distributions.energy.sample(rng)
+        energy = replace(energy, year_one_energy_mwh=year_one)
+    return replace(
+        asset, capex_eur=capex, revenues=tuple(revenues), fixed_opex_eur=opex, energy=energy
+    )
 
 
 def _evaluate(
@@ -299,6 +309,8 @@ def run_monte_carlo(  # noqa: PLR0913
     unknown = sorted(set(distributions.revenue_by_name) - known_names)
     if unknown:
         raise ValueError(f"unknown revenue stream names: {', '.join(unknown)}")
+    if distributions.energy is not None and not asset.revenues_that_follow_the_energy:
+        raise ValueError("the energy changes no result: no revenue has a price per MWh")
 
     # S311: the PRNG draws simulation multipliers, nothing security-sensitive,
     # and is explicitly seeded so every simulation is reproducible.

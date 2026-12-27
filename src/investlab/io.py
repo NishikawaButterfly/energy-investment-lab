@@ -69,7 +69,7 @@ _ENERGY_KEYS = {"year_one_energy_mwh", "degradation_fraction_per_year"}
 _SENSITIVITY_KEYS = {"variants"}
 _VARIANT_KEYS = {"parameter", "mode", "value"}
 _MONTE_CARLO_KEYS = {"runs", "seed", "distributions"}
-_DISTRIBUTIONS_KEYS = {"capex", "opex", "revenue"}
+_DISTRIBUTIONS_KEYS = {"capex", "energy", "opex", "revenue"}
 _NORMAL_KEYS = {"kind", "mean_multiplier", "stddev", "floor"}
 _UNIFORM_KEYS = {"kind", "low", "high"}
 _TRIANGULAR_KEYS = {"kind", "low", "mode", "high"}
@@ -335,12 +335,12 @@ def _parse_monte_carlo(data: dict[str, Any]) -> MonteCarloBlock:
         raise ScenarioFileError("monte_carlo.distributions is required")
     distributions_data = _mapping(data["distributions"], "monte_carlo.distributions")
     _reject_unknown_keys(distributions_data, "monte_carlo.distributions", _DISTRIBUTIONS_KEYS)
-    capex: Distribution | None = None
-    if "capex" in distributions_data:
-        capex = _parse_distribution(distributions_data["capex"], "monte_carlo.distributions.capex")
-    opex: Distribution | None = None
-    if "opex" in distributions_data:
-        opex = _parse_distribution(distributions_data["opex"], "monte_carlo.distributions.opex")
+    capex, opex, energy = (
+        _parse_distribution(distributions_data[key], f"monte_carlo.distributions.{key}")
+        if key in distributions_data
+        else None
+        for key in ("capex", "opex", "energy")
+    )
     revenue_by_name: dict[str, Distribution] = {}
     if "revenue" in distributions_data:
         revenue_map = _mapping(distributions_data["revenue"], "monte_carlo.distributions.revenue")
@@ -349,7 +349,7 @@ def _parse_monte_carlo(data: dict[str, Any]) -> MonteCarloBlock:
                 entry, f"monte_carlo.distributions.revenue[{name!r}]"
             )
     with _model_errors("monte_carlo.distributions"):
-        distributions = Distributions(capex=capex, opex=opex, revenue_by_name=revenue_by_name)
+        distributions = Distributions(capex, opex, revenue_by_name, energy)
     return MonteCarloBlock(distributions=distributions, runs=runs, seed=seed)
 
 

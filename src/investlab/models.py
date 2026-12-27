@@ -245,6 +245,12 @@ class Asset:
                 f"{_MAX_DISCOUNT_RATE_FRACTION:g}"
             )
 
+    @property
+    def revenues_that_follow_the_energy(self) -> tuple[str, ...]:
+        """The names of the revenues that have a price per MWh."""
+
+        return tuple(line.name for line in self.revenues if isinstance(line, PricedRevenue))
+
     def revenue_in_year(self, year: int) -> float:
         """Total escalated revenue across every stream for operating ``year``."""
 
