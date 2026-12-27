@@ -401,6 +401,26 @@ grows 2% per year.
 At a flat price equal to the levelized cost the NPV is zero, because that is how the
 levelized cost is defined. A test holds the model to it.
 
+### The P90 yield
+
+A yield study gives a range and not one number. The yield that the asset exceeds with even
+odds is called P50, and it is the usual base case. The one that it exceeds nine times out
+of ten is called P90. It is lower, and lenders usually ask for the case on it as well.
+
+A scenario can state the energy of year 1 at P90 next to the one at P50. The model then
+evaluates the whole case a second time, with the same degradation, and gives the NPVs, the
+IRRs, the paybacks, the minimum DSCR and the levelized cost on both. It does not derive one
+yield from the other: both come from the study.
+
+Suppose that the sample asset sells 2,000 MWh in year 1 at P50 and 1,800 MWh at P90, which
+is 10% less in every year. The NPV is the discounted revenue less the discounted costs, so
+that revenue is worth -150,923.52 + 1,217,684.86 = 1,066,761.34 EUR at P50.
+At P90 a tenth of it is lost:
+
+```
+NPV at P90 = -150,923.52 - 10% × 1,066,761.34 = -257,599.65 EUR
+```
+
 ## Taxes, depreciation, and grants
 
 The fiscal layer sits on top of the financed evaluation. Capex net of an

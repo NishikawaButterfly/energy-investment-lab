@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   euros gives the same numbers as before. (#57)
 - The sensitivities and the Monte Carlo can vary the energy of year 1, as `energy_mwh` and
   `energy`, when a revenue has a price per MWh. (#57)
+- A scenario can state the energy of year 1 at P90 next to the one at P50. The report and
+  `results.json` then have the NPVs, the IRRs, the paybacks, the minimum DSCR and the
+  levelized cost on both. `results.json` has a new key, `p90`, which is `null` without it. (#57)
 
 ### Changed
 

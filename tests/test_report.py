@@ -91,6 +91,57 @@ class PricedRevenueReportTests(unittest.TestCase):
         self.assertIn("| Revenues that follow the energy | none |", report)
 
 
+class P90Tests(unittest.TestCase):
+    """The same case on the yield that is exceeded with a probability of 90%."""
+
+    def setUp(self) -> None:
+        sales = PricedRevenue("sales", 90.0, 0.02)
+        asset = replace(worked_asset(), revenues=(sales,), energy=EnergyProfile(2_000.0, 0.005))
+        loan = Loan(
+            principal_eur=500_000.0,
+            rate_fraction=0.05,
+            tenor_years=8,
+            cost_of_equity_fraction=0.11,
+        )
+        fiscal = Fiscal(tax_rate_fraction=0.25, depreciation_years=10)
+        low = EnergyProfile(1_800.0, 0.005)
+        self.both = replace(scenario_with(loan, fiscal), asset=asset, p90_energy=low)
+        self.alone = replace(scenario_with(loan, fiscal), asset=replace(asset, energy=low))
+
+    def test_the_results_have_both_cases(self) -> None:
+        payload = results_payload(evaluate_scenario(self.both))
+        alone = results_payload(evaluate_scenario(self.alone))["base"]
+        del alone["funding"]
+        self.assertEqual(payload["p90"], {"year_one_energy_mwh": 1_800.0, **alone})
+        for part, name in (("project", "npv_eur"), ("equity", "irr_fraction")):
+            self.assertLess(payload["p90"][part][name], payload["base"][part][name])
+        self.assertLess(
+            payload["p90"]["minimum_dscr"]["dscr"], payload["base"]["minimum_dscr"]["dscr"]
+        )
+
+    def test_the_report_sets_both_cases_side_by_side(self) -> None:
+        report = render_report(evaluate_scenario(self.both), source_name="scenario.json")
+        alone = render_report(evaluate_scenario(self.alone), source_name="scenario.json")
+        section = report.split("## P90 case")[1].split("## Sensitivity")[0]
+        self.assertIn("1,800 MWh in year 1 instead of 2,000", section)
+        for metric in (
+            "Project NPV (pre-tax)",
+            "Equity IRR (after tax)",
+            "Minimum DSCR (after tax)",
+        ):
+            with self.subTest(metric):
+                values = [
+                    text.split(f"| {metric} | ")[1].split(" |")[0] for text in (report, alone)
+                ]
+                self.assertNotEqual(*values)
+                self.assertIn(f"| {metric} | {values[0]} | {values[1]} |", section)
+
+    def test_a_scenario_without_a_p90_yield_has_no_such_case(self) -> None:
+        evaluation = evaluate_scenario(self.alone)
+        self.assertIsNone(results_payload(evaluation)["p90"])
+        self.assertNotIn("P90", render_report(evaluation, source_name="scenario.json"))
+
+
 class UnleveredReportTests(unittest.TestCase):
     def test_the_report_shows_the_worked_example_project_figures(self) -> None:
         evaluation = evaluate_scenario(scenario_with())

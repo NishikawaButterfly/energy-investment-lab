@@ -24,7 +24,7 @@ failing worked example in [methodology.md](methodology.md).
 | `asset` | Name, project life, capex, revenue streams, fixed opex, escalations, discount rate. |
 | `loan` | Principal, rate, and tenor of a single annuity loan, and the cost of equity that goes with it. |
 | `fiscal` | Tax rate, straight-line depreciation years, optional capital grant. The grant and a loan may not add up to more than the capex. |
-| `energy` | Year-1 energy and degradation, for the levelized cost and for revenues with a price per MWh. |
+| `energy` | Year-1 energy and degradation, for the levelized cost and for revenues with a price per MWh. An optional year-1 energy at P90, `p90_year_one_energy_mwh`, gives the results on that yield too. |
 | `sensitivity` | An ordered list of one-at-a-time variants. |
 | `monte_carlo` | Runs, the mandatory seed, and one multiplier distribution per uncertain input: `capex`, `opex`, `energy`, and under `revenue` the name of each stream. |
 

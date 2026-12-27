@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from investlab.io import ScenarioFileError, load_scenario, write_run_artifacts
-from investlab.models import PricedRevenue
+from investlab.models import EnergyProfile, PricedRevenue
 from investlab.montecarlo import Distributions, Normal, Triangular, Uniform
 
 SAMPLE_PATH = Path(__file__).resolve().parent.parent / "sample-data" / "scenario.json"
@@ -153,6 +153,23 @@ class ScenarioErrorTests(ScenarioFileTestCase):
         block = load_scenario(self.write_scenario(data)).monte_carlo
         assert block is not None
         self.assertEqual(block.distributions, Distributions(energy=Normal(1.0, 0.08)))
+
+    def test_a_p90_yield_is_read_next_to_the_p50_one(self) -> None:
+        data = minimal_data()
+        data["energy"] = {
+            "year_one_energy_mwh": 1_000.0,
+            "p90_year_one_energy_mwh": 900.0,
+            "degradation_fraction_per_year": 0.01,
+        }
+        self.assert_load_error(
+            data, "energy: the P90 yield changes no NPV: no revenue has a price"
+        )
+        data["asset"]["revenues"] = [{"name": "sales", "year_one_price_eur_per_mwh": 60.0}]
+        scenario = load_scenario(self.write_scenario(data))
+        self.assertEqual(scenario.energy, EnergyProfile(1_000.0, 0.01))
+        self.assertEqual(scenario.p90_energy, EnergyProfile(900.0, 0.01))
+        data["energy"]["p90_year_one_energy_mwh"] = 1_000.5
+        self.assert_load_error(data, "energy: the P90 yield must not exceed the P50 one")
 
     def test_a_revenue_has_either_an_amount_or_a_price(self) -> None:
         for values in ({"year_one_amount_eur": 1.0, "year_one_price_eur_per_mwh": 1.0}, {}):
