@@ -9,7 +9,7 @@ from typing import Any
 
 from investlab.io import ScenarioFileError, load_scenario, write_run_artifacts
 from investlab.models import PricedRevenue
-from investlab.montecarlo import Normal, Triangular, Uniform
+from investlab.montecarlo import Distributions, Normal, Triangular, Uniform
 
 SAMPLE_PATH = Path(__file__).resolve().parent.parent / "sample-data" / "scenario.json"
 
@@ -145,6 +145,14 @@ class ScenarioErrorTests(ScenarioFileTestCase):
         asset = load_scenario(self.write_scenario(data)).asset
         self.assertEqual(asset.revenues, (PricedRevenue("sales", 60.0, 0.01),))
         self.assertEqual(asset.revenue_in_year(1), 60_000.0)
+
+    def test_a_distribution_of_the_energy_is_read(self) -> None:
+        data = sample_data()
+        spread = {"kind": "normal", "mean_multiplier": 1.0, "stddev": 0.08}
+        data["monte_carlo"]["distributions"] = {"energy": spread}
+        block = load_scenario(self.write_scenario(data)).monte_carlo
+        assert block is not None
+        self.assertEqual(block.distributions, Distributions(energy=Normal(1.0, 0.08)))
 
     def test_a_revenue_has_either_an_amount_or_a_price(self) -> None:
         for values in ({"year_one_amount_eur": 1.0, "year_one_price_eur_per_mwh": 1.0}, {}):

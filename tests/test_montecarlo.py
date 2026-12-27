@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import unittest
 from dataclasses import replace
+from random import Random
 
 from investlab.debt import Loan, evaluate_financed_project
 from investlab.engine import evaluate_project
@@ -406,6 +407,48 @@ class PricedRevenueTests(unittest.TestCase):
         self.assertEqual(len(set(runs[1])), 50)
         for in_euro, by_price in zip(*runs, strict=True):
             self.assertAlmostEqual(in_euro, by_price, places=6)
+
+
+class EnergyDistributionTests(unittest.TestCase):
+    YIELD = Uniform(0.8, 1.2)
+    SOLD = replace(
+        worked_asset(),
+        revenues=(PricedRevenue("energy sales", 75.0, 0.02),),
+        energy=EnergyProfile(year_one_energy_mwh=2_000.0, degradation_fraction_per_year=0.005),
+    )
+
+    def npvs(self, asset: Asset, distributions: Distributions) -> tuple[float, ...]:
+        return run_monte_carlo(asset, distributions, runs=50, seed=7).npv_values_eur
+
+    def test_the_energy_varies_like_the_price_of_what_it_sells(self) -> None:
+        by_energy = self.npvs(self.SOLD, Distributions(energy=self.YIELD))
+        by_price = self.npvs(self.SOLD, revenue_only(self.YIELD))
+        self.assertEqual(len(set(by_energy)), 50)
+        for one, other in zip(by_energy, by_price, strict=True):
+            self.assertAlmostEqual(one, other, places=6)
+
+    def test_the_energy_is_drawn_after_the_other_inputs(self) -> None:
+        others = Distributions(opex=Uniform(0.9, 1.1), revenue_by_name={"fees": self.YIELD})
+        fees = replace(worked_asset().revenues[0], name="fees")
+        asset = replace(self.SOLD, revenues=(*self.SOLD.revenues, fees))
+        first = run_monte_carlo(asset, others, runs=10, seed=7).npv_values_eur[0]
+        rng = Random(7)  # noqa: S311
+        fee, opex, energy = self.YIELD.sample(rng), others.opex.sample(rng), self.YIELD.sample(rng)
+        drawn = replace(
+            asset,
+            revenues=(self.SOLD.revenues[0], fees.with_base(fees.base * fee)),
+            fixed_opex_eur=asset.fixed_opex_eur * opex,
+        )
+        self.assertEqual(first, evaluate_project(drawn).npv_eur)
+        less = replace(drawn.energy, year_one_energy_mwh=drawn.energy.year_one_energy_mwh * energy)
+        both = replace(others, energy=self.YIELD)
+        first = run_monte_carlo(asset, both, runs=10, seed=7).npv_values_eur[0]
+        self.assertEqual(first, evaluate_project(replace(drawn, energy=less)).npv_eur)
+
+    def test_an_energy_that_no_revenue_follows_is_refused(self) -> None:
+        for asset in (worked_asset(), replace(worked_asset(), energy=self.SOLD.energy)):
+            with self.assertRaisesRegex(ValueError, "no revenue has a price per MWh"):
+                self.npvs(asset, Distributions(energy=self.YIELD))
 
 
 if __name__ == "__main__":

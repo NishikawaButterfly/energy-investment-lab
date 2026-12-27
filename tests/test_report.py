@@ -78,6 +78,14 @@ class PricedRevenueReportTests(unittest.TestCase):
         self.assertIn("| Revenue, fees (year 1) | 1,000 EUR |", report)
         self.assertIn("| Revenues that follow the energy | sales |", report)
 
+    def test_the_report_says_that_the_energy_varies(self) -> None:
+        sales = PricedRevenue("sales", 75.0, 0.02)
+        asset = replace(worked_asset(), revenues=(sales,), energy=self.ENERGY)
+        block = MonteCarloBlock(Distributions(energy=Uniform(0.8, 1.2)), runs=10, seed=1)
+        scenario = replace(scenario_with(monte_carlo=block), asset=asset)
+        report = render_report(evaluate_scenario(scenario), source_name="scenario.json")
+        self.assertIn("varying the energy of year 1.", report)
+
     def test_the_report_says_when_no_revenue_follows_the_energy(self) -> None:
         report = self.report(RevenueStream("fees", 1_000.0))
         self.assertIn("| Revenues that follow the energy | none |", report)
