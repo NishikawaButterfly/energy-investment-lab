@@ -12,32 +12,30 @@ kernel (plain Python, no heavy dependencies) with a CLI and a reproducible
 report on top. Nothing here is investment advice, and every dataset in
 this repository is fictional.
 
-## What exists today
+## What it does
 
-The discounting primitives, the asset model, the cash-flow engine (the
-year-by-year table, NPV, IRR, simple and discounted payback), the debt
-layer (annuity amortization, equity cash flows with their IRR and with
-an NPV at the loan's cost of equity, DSCR with the minimum year
-flagged), the fiscal layer (corporate tax with straight-line
-depreciation, capital grants, unlimited loss carryforward, and the
-after-tax metrics, DSCR included), standalone metrics (MIRR with
-explicit finance and reinvestment rates, and levelized cost from an energy
-profile with degradation - LCOE, or LCOS for storage), and one-at-a-time
-sensitivities (a capped spec of single-parameter variants rerun through
-the same evaluations, base row flagged). The method and a worked example
-live in [docs/methodology.md](docs/methodology.md). Watch the
+- **Cash flow.** The year-by-year table of an asset, with its NPV, IRR, MIRR,
+  and simple and discounted payback.
+- **Revenues.** An amount per year, or a price per MWh that follows the energy
+  yield and its degradation. Each can have a first and a last year, so a
+  contract and the market price after it are two revenues of one case.
+- **Yield.** The results on a P90 yield beside those on the P50 one, and the
+  levelized cost: LCOE, or LCOS for storage.
+- **Debt.** An annuity loan, the equity cash flows with their IRR and with an
+  NPV at the loan's cost of equity, and the DSCR of every year with the weakest
+  one flagged.
+- **Tax.** Corporate tax with straight-line depreciation, a capital grant and
+  losses carried forward without limit, and the metrics after tax.
+- **Risk.** One-at-a-time sensitivities, and a Monte Carlo of the capex, the
+  opex, the revenues and the yield. It gives percentiles of the NPV and the IRR
+  and the probability of a negative NPV. The seed is required, so a simulation
+  can be run again to the same numbers.
+
+[docs/methodology.md](docs/methodology.md) has the method and works an example,
+and a test compares every figure in it with the model.
+[docs/cli.md](docs/cli.md) describes the scenario file and the two commands. The
 [issues](https://github.com/NishikawaButterfly/energy-investment-lab/issues)
-to see what lands next.
-
-There is also a seeded Monte Carlo layer: uncertain capex, revenues,
-and opex drawn from truncated-normal, uniform, or triangular
-distributions, with NPV and IRR percentiles and the probability of a
-negative NPV. The seed is a required argument, so every simulation is
-reproducible number for number.
-
-On top of the kernel sits the `investlab` CLI: one JSON scenario file
-in, `results.json` and a committee-style `report.md` out. The scenario
-format and both commands are described in [docs/cli.md](docs/cli.md).
+say what comes next.
 
 ## Usage
 
@@ -50,8 +48,9 @@ investlab run --scenario sample-data/scenario.json --output results
 
 The run writes `results.json`, with every computed number plus the
 Monte Carlo seed and run count, and `report.md`, a short report meant
-to be read in a few minutes: the assumptions, the base case, the
-sensitivity table, the Monte Carlo percentiles, and the caveats.
+to be read in a few minutes: the assumptions, the base case, the P90 case
+if there is one, the sensitivity table, the Monte Carlo percentiles, and
+the caveats.
 `investlab validate --scenario FILE` checks a scenario file without
 evaluating it.
 
