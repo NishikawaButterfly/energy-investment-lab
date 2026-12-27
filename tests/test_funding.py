@@ -85,9 +85,7 @@ class LimitTests(unittest.TestCase):
 
 class FundingTableTests(unittest.TestCase):
     def scenario(self, loan: Loan | None, rules: Fiscal | None) -> Scenario:
-        return Scenario(
-            asset=ASSET, loan=loan, fiscal=rules, energy=None, sensitivity=None, monte_carlo=None
-        )
+        return Scenario(asset=ASSET, loan=loan, fiscal=rules, sensitivity=None, monte_carlo=None)
 
     def funding_table(self, scenario: Scenario) -> list[str]:
         report = render_report(evaluate_scenario(scenario), "case.json")

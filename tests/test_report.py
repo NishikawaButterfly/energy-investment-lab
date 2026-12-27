@@ -6,7 +6,7 @@ from dataclasses import replace
 from investlab.debt import Loan
 from investlab.fiscal import Fiscal
 from investlab.io import MonteCarloBlock, Scenario
-from investlab.models import Asset, RevenueStream
+from investlab.models import Asset, EnergyProfile, PricedRevenue, RevenueStream
 from investlab.montecarlo import Distributions, Uniform
 from investlab.report import evaluate_scenario, render_report, results_payload
 from investlab.sensitivity import SensitivitySpec, SensitivityVariant
@@ -42,7 +42,6 @@ def scenario_with(
         asset=worked_asset(),
         loan=loan,
         fiscal=fiscal,
-        energy=None,
         sensitivity=sensitivity,
         monte_carlo=monte_carlo,
     )
@@ -59,6 +58,29 @@ class RevenueYearsTests(unittest.TestCase):
         self.assertIn("| Revenue years, contract | 1 to 6 |", report)
         self.assertIn("| Revenue years, market | 7 to 10 |", report)
         self.assertIn("| Revenue years, fees | 1 to 10 |", report)
+
+
+class PricedRevenueReportTests(unittest.TestCase):
+    ENERGY = EnergyProfile(year_one_energy_mwh=2_000.0, degradation_fraction_per_year=0.005)
+
+    def report(self, *revenues: RevenueStream | PricedRevenue) -> str:
+        asset = replace(worked_asset(), revenues=revenues, energy=self.ENERGY)
+        evaluation = evaluate_scenario(replace(scenario_with(), asset=asset))
+        return render_report(evaluation, source_name="scenario.json")
+
+    def test_the_report_shows_a_price_and_which_revenues_follow_the_energy(self) -> None:
+        sales = PricedRevenue("sales", 75.0, 0.02, last_year=6)
+        fees = RevenueStream("fees", 1_000.0)
+        report = self.report(sales, fees)
+        self.assertIn("| Price, sales (year 1) | 75.00 EUR/MWh |", report)
+        self.assertIn("| Price escalation, sales | 2.00% per year |", report)
+        self.assertIn("| Revenue years, sales | 1 to 6 |", report)
+        self.assertIn("| Revenue, fees (year 1) | 1,000 EUR |", report)
+        self.assertIn("| Revenues that follow the energy | sales |", report)
+
+    def test_the_report_says_when_no_revenue_follows_the_energy(self) -> None:
+        report = self.report(RevenueStream("fees", 1_000.0))
+        self.assertIn("| Revenues that follow the energy | none |", report)
 
 
 class UnleveredReportTests(unittest.TestCase):

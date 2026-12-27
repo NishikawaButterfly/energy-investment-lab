@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import unittest
+from dataclasses import replace
 
 from investlab.debt import Loan, evaluate_financed_project
 from investlab.engine import evaluate_project
 from investlab.fiscal import Fiscal, evaluate_after_tax
-from investlab.models import Asset, RevenueStream
+from investlab.models import Asset, EnergyProfile, PricedRevenue, RevenueStream
 from investlab.montecarlo import (
     Distributions,
     Normal,
@@ -389,6 +390,22 @@ class IrrCountingTests(unittest.TestCase):
         assert result.irr_percentiles_fraction is not None
         defined = sorted(irr for irr in result.irr_values_fraction if irr is not None)
         self.assertEqual(result.irr_percentiles_fraction.p50, defined[len(defined) // 2])
+
+
+class PricedRevenueTests(unittest.TestCase):
+    def test_a_price_varies_like_the_amount_that_it_earns(self) -> None:
+        in_euros = worked_asset()
+        stream = in_euros.revenues[0]
+        price = PricedRevenue(stream.name, 75.0, stream.escalation_fraction_per_year)
+        priced = replace(in_euros, revenues=(price,), energy=EnergyProfile(2_000.0))
+        distributions = revenue_only(Uniform(0.8, 1.2))
+        runs = [
+            run_monte_carlo(asset, distributions, runs=50, seed=7).npv_values_eur
+            for asset in (in_euros, priced)
+        ]
+        self.assertEqual(len(set(runs[1])), 50)
+        for in_euro, by_price in zip(*runs, strict=True):
+            self.assertAlmostEqual(in_euro, by_price, places=6)
 
 
 if __name__ == "__main__":

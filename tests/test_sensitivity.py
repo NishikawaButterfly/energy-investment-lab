@@ -8,7 +8,7 @@ from investlab.debt import Loan, evaluate_financed_project
 from investlab.engine import evaluate_project
 from investlab.fiscal import Fiscal, evaluate_after_tax
 from investlab.metrics import modified_internal_rate_of_return
-from investlab.models import Asset, RevenueStream
+from investlab.models import Asset, EnergyProfile, PricedRevenue, RevenueStream
 from investlab.sensitivity import (
     MAX_TOTAL_RUNS,
     SensitivitySpec,
@@ -476,6 +476,19 @@ class MultiStreamTests(unittest.TestCase):
             supported_parameters(two_streams),
             ("capex_eur", "discount_rate", "opex_eur", "ppa", "merchant"),
         )
+
+
+class PricedRevenueTests(unittest.TestCase):
+    def test_a_variant_changes_the_price_of_a_priced_revenue(self) -> None:
+        energy = EnergyProfile(year_one_energy_mwh=2_000.0, degradation_fraction_per_year=0.005)
+        sales = PricedRevenue("energy sales", 75.0, 0.02)
+        asset = replace(worked_asset(), revenues=(sales,), energy=energy)
+        spec = spec_of(multiplier("energy sales", 0.8), absolute("energy sales", 60.0))
+        cheaper = replace(asset, revenues=(replace(sales, year_one_price_eur_per_mwh=60.0),))
+        expected = evaluate_project(cheaper).npv_eur
+        for row in run_sensitivity(asset, spec).variants:
+            with self.subTest(row):
+                self.assertAlmostEqual(row.npv_eur, expected, places=6)
 
 
 if __name__ == "__main__":

@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import unittest
 
-from investlab.models import Asset, RevenueStream
+from investlab.engine import evaluate_project
+from investlab.metrics import levelized_cost
+from investlab.models import Asset, EnergyProfile, PricedRevenue, RevenueStream
 
 
 def stream(**overrides: object) -> RevenueStream:
@@ -27,6 +29,63 @@ def asset(**overrides: object) -> Asset:
     }
     fields.update(overrides)
     return Asset(**fields)  # type: ignore[arg-type]
+
+
+def priced(**overrides: object) -> PricedRevenue:
+    fields: dict[str, object] = {
+        "name": "energy sales",
+        "year_one_price_eur_per_mwh": 75.0,
+        "escalation_fraction_per_year": 0.02,
+    }
+    fields.update(overrides)
+    return PricedRevenue(**fields)  # type: ignore[arg-type]
+
+
+ENERGY = EnergyProfile(year_one_energy_mwh=2_000.0, degradation_fraction_per_year=0.005)
+
+
+class PricedRevenueTests(unittest.TestCase):
+    def test_a_priced_revenue_is_the_price_of_the_year_times_its_energy(self) -> None:
+        self.assertEqual(priced().amount_in_year(1, ENERGY), 150_000.0)
+        # 75 x 1.02^3 = 79.5906 EUR/MWh and 2,000 x 0.995^3 = 1,970.14975 MWh
+        self.assertAlmostEqual(priced().amount_in_year(4, ENERGY), 156_805.4007, places=3)
+
+    def test_a_priced_revenue_earns_in_its_years_only(self) -> None:
+        dated = priced(first_year=3, last_year=5)
+        earning = [year for year in range(1, 11) if dated.amount_in_year(year, ENERGY)]
+        self.assertEqual(earning, [3, 4, 5])
+        self.assertEqual(dated.amount_in_year(4, ENERGY), priced().amount_in_year(4, ENERGY))
+
+    def test_a_priced_revenue_is_checked_like_one_in_euros(self) -> None:
+        for values, message in (
+            ({"name": " "}, "name must not be blank"),
+            ({"year_one_price_eur_per_mwh": 0.0}, "eur_per_mwh must be greater than zero"),
+            ({"year_one_price_eur_per_mwh": float("nan")}, "eur_per_mwh must be finite"),
+            ({"escalation_fraction_per_year": -1.0}, "escalation_fraction_per_year must be"),
+            ({"first_year": 0}, "first_year must be a whole number"),
+            ({"first_year": 5, "last_year": 4}, "last_year must not be before first_year"),
+        ):
+            with self.subTest(values), self.assertRaisesRegex(ValueError, message):
+                priced(**values)
+
+    def test_an_asset_with_a_priced_revenue_needs_its_energy(self) -> None:
+        with self.assertRaisesRegex(ValueError, "'energy sales' has a price per MWh"):
+            asset(revenues=(priced(),))
+        fees = stream(name="fees", year_one_amount_eur=1_000.0)
+        sold = asset(revenues=(priced(), fees), energy=ENERGY)
+        self.assertAlmostEqual(sold.revenue_in_year(4), 156_805.4007 + 1_061.208, places=3)
+
+    def test_the_energy_changes_no_revenue_in_euros(self) -> None:
+        for year in range(1, 11):
+            self.assertEqual(
+                asset(energy=ENERGY).revenue_in_year(year), asset().revenue_in_year(year)
+            )
+
+    def test_a_flat_price_at_the_levelized_cost_has_no_net_present_value(self) -> None:
+        cost = levelized_cost(asset(), ENERGY)
+        flat = priced(year_one_price_eur_per_mwh=cost, escalation_fraction_per_year=0.0)
+        result = evaluate_project(asset(revenues=(flat,), energy=ENERGY))
+        self.assertAlmostEqual(result.npv_eur, 0.0, places=6)
 
 
 class RevenueStreamTests(unittest.TestCase):
