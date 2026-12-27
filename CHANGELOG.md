@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and signs where they come from. `docs/releases.md` says how to install and
   check a release.
 
+- A revenue can have a `first_year` and a `last_year`, so a contract that ends and
+  the market price after it are two revenues of one scenario. A revenue without
+  them is earned in every year, as before. The report shows the years of each one.
+  (#58)
+
 ### Changed
 
 - A test reads the methodology and compares every figure in it with the model.
