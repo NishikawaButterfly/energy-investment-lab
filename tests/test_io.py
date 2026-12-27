@@ -126,6 +126,29 @@ class ScenarioErrorTests(ScenarioFileTestCase):
         data["asset"]["capacity_mw"] = 20
         self.assert_load_error(data, "unknown asset key(s): capacity_mw")
 
+    def test_the_years_of_a_revenue_are_read(self) -> None:
+        data = minimal_data()
+        data["asset"]["project_life_years"] = 3
+        data["asset"]["revenues"][0].update(first_year=2, last_year=3)
+        stream = load_scenario(self.write_scenario(data)).asset.revenues[0]
+        self.assertEqual((stream.first_year, stream.last_year), (2, 3))
+
+    def test_a_revenue_without_years_has_none(self) -> None:
+        stream = load_scenario(self.write_scenario(minimal_data())).asset.revenues[0]
+        self.assertEqual((stream.first_year, stream.last_year), (None, None))
+
+    def test_a_year_of_a_revenue_that_is_not_an_integer_is_rejected(self) -> None:
+        for value in (2.5, "2", None, True):
+            with self.subTest(value=value):
+                data = minimal_data()
+                data["asset"]["revenues"][0]["last_year"] = value
+                self.assert_load_error(data, "asset.revenues[0].last_year must be a JSON integer")
+
+    def test_years_of_a_revenue_in_the_wrong_order_are_rejected_naming_it(self) -> None:
+        data = minimal_data()
+        data["asset"]["revenues"][0].update(first_year=3, last_year=2)
+        self.assert_load_error(data, "asset.revenues[0]: last_year must not be before first_year")
+
     def test_an_unknown_loan_key_is_rejected_by_name(self) -> None:
         data = sample_data()
         data["loan"]["balloon_eur"] = 1.0
