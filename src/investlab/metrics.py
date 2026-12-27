@@ -8,14 +8,12 @@ the debt layer produces, project and equity alike.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
 from math import isfinite
 
-from investlab.models import Asset
+from investlab.models import Asset, EnergyProfile
 from investlab.rates import compound_factor, present_value
 
 _MAX_RATE_FRACTION = 1.0
-_MAX_ENERGY_INPUT_MWH = 1_000_000_000_000.0
 _MINIMUM_CASH_FLOW_COUNT = 2
 
 
@@ -64,40 +62,6 @@ def modified_internal_rate_of_return(
     )
     ratio = future_value_of_positives / -present_value_of_negatives
     return float(ratio ** (1.0 / horizon_years)) - 1.0
-
-
-@dataclass(frozen=True, slots=True)
-class EnergyProfile:
-    """Annual energy in MWh: a year-1 amount that degrades every following year.
-
-    For a generator this is the energy produced; for a storage asset it
-    is the energy discharged. Degradation is a plain fraction, so 0.005
-    is half a percent per year.
-    """
-
-    year_one_energy_mwh: float
-    degradation_fraction_per_year: float = 0.0
-
-    def __post_init__(self) -> None:
-        if not isfinite(self.year_one_energy_mwh):
-            raise ValueError("year_one_energy_mwh must be finite")
-        if self.year_one_energy_mwh <= 0:
-            raise ValueError("year_one_energy_mwh must be greater than zero")
-        if self.year_one_energy_mwh > _MAX_ENERGY_INPUT_MWH:
-            raise ValueError(f"year_one_energy_mwh must not exceed {_MAX_ENERGY_INPUT_MWH:g}")
-        if not isfinite(self.degradation_fraction_per_year):
-            raise ValueError("degradation_fraction_per_year must be finite")
-        if not 0 <= self.degradation_fraction_per_year < 1:
-            raise ValueError(
-                "degradation_fraction_per_year must be a fraction of at least zero and below one"
-            )
-
-    def energy_in_year(self, year: int) -> float:
-        """Degraded energy for operating ``year``; year 1 is the base amount."""
-
-        if year < 1:
-            raise ValueError("year must be one or greater")
-        return self.year_one_energy_mwh * (1 - self.degradation_fraction_per_year) ** (year - 1)
 
 
 def levelized_cost(asset: Asset, energy: EnergyProfile) -> float:

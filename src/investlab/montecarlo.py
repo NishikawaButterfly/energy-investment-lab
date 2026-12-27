@@ -2,7 +2,7 @@
 
 Uncertainty is expressed as dimensionless multipliers drawn from a small
 closed set of distributions and applied to the deterministic inputs:
-the capex, any revenue stream's year-1 amount (picked by name), and the
+the capex, any revenue stream's year-1 amount or price (by name), and the
 fixed opex. Every draw builds a perturbed asset, revalidated by the same
 rules as any hand-written asset, and evaluates it through the existing
 entry points — nothing in the simulation recomputes a cash flow.
@@ -131,7 +131,7 @@ class Distributions:
 
     Each field carries an optional multiplier distribution for one
     deterministic input: the capex, the fixed opex, and any revenue
-    stream's year-1 amount keyed by the stream's name. A parameter
+    stream's year-1 amount or price, keyed by its name. A parameter
     without a distribution keeps its deterministic value. At least one
     parameter must vary — a simulation of nothing is a mistake.
     """
@@ -238,8 +238,7 @@ def _perturbed_asset(asset: Asset, distributions: Distributions, rng: Random) ->
         if distribution is None:
             revenues.append(stream)
         else:
-            amount = stream.year_one_amount_eur * distribution.sample(rng)
-            revenues.append(replace(stream, year_one_amount_eur=amount))
+            revenues.append(stream.with_base(stream.base * distribution.sample(rng)))
     opex = asset.fixed_opex_eur
     if distributions.opex is not None:
         opex = asset.fixed_opex_eur * distributions.opex.sample(rng)

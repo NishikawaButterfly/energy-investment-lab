@@ -2,7 +2,8 @@
 
 A scenario is a single JSON document that describes everything one run
 needs: the asset, and optionally a loan, fiscal rules, an energy
-profile for the levelized cost, a sensitivity spec, and a Monte Carlo
+profile for the levelized cost and for the revenues that are priced per
+MWh, a sensitivity spec, and a Monte Carlo
 block with its mandatory seed. Loading is bounded and strict — the file
 has a size cap, unknown keys and wrong types are rejected with the
 offending field named, and a scenario either loads completely or not at
@@ -26,8 +27,7 @@ from typing import Any
 
 from investlab.debt import Loan
 from investlab.fiscal import Fiscal
-from investlab.metrics import EnergyProfile
-from investlab.models import Asset, RevenueStream
+from investlab.models import Asset, EnergyProfile, PricedRevenue, RevenueStream
 from investlab.montecarlo import Distribution, Distributions, Normal, Triangular, Uniform
 from investlab.sensitivity import SensitivitySpec, SensitivitySpecError, SensitivityVariant
 
@@ -58,6 +58,7 @@ _ASSET_KEYS = {
 _REVENUE_KEYS = {
     "name",
     "year_one_amount_eur",
+    "year_one_price_eur_per_mwh",
     "escalation_fraction_per_year",
     "first_year",
     "last_year",
@@ -99,9 +100,14 @@ class Scenario:
     asset: Asset
     loan: Loan | None
     fiscal: Fiscal | None
-    energy: EnergyProfile | None
     sensitivity: SensitivitySpec | None
     monte_carlo: MonteCarloBlock | None
+
+    @property
+    def energy(self) -> EnergyProfile | None:
+        """The energy block, which belongs to the asset."""
+
+        return self.asset.energy
 
 
 def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -179,34 +185,35 @@ def _model_errors(path: str) -> Iterator[None]:
         raise ScenarioFileError(f"{path}: {exc}") from exc
 
 
-def _parse_asset(data: dict[str, Any]) -> Asset:
+def _parse_revenue(data: dict[str, Any], path: str) -> RevenueStream | PricedRevenue:
+    _reject_unknown_keys(data, path, _REVENUE_KEYS)
+    bases = [key for key in ("year_one_amount_eur", "year_one_price_eur_per_mwh") if key in data]
+    if len(bases) != 1:
+        raise ScenarioFileError(
+            f"{path} needs one of year_one_amount_eur and year_one_price_eur_per_mwh"
+        )
+    years = {key: _integer(data, path, key) for key in ("first_year", "last_year") if key in data}
+    kind = RevenueStream if bases == ["year_one_amount_eur"] else PricedRevenue
+    with _model_errors(path):
+        return kind(
+            _required_string(data, path, "name"),
+            _number(data, path, bases[0]),
+            _number(data, path, "escalation_fraction_per_year", 0.0),
+            **years,
+        )
+
+
+def _parse_asset(data: dict[str, Any], energy: EnergyProfile | None) -> Asset:
     _reject_unknown_keys(data, "asset", _ASSET_KEYS)
     if "revenues" not in data:
         raise ScenarioFileError("asset.revenues is required")
     revenues_value = data["revenues"]
     if not isinstance(revenues_value, list) or not revenues_value:
         raise ScenarioFileError("asset.revenues must be a non-empty JSON array")
-    revenues: list[RevenueStream] = []
-    for index, entry in enumerate(revenues_value):
-        path = f"asset.revenues[{index}]"
-        entry_map = _mapping(entry, path)
-        _reject_unknown_keys(entry_map, path, _REVENUE_KEYS)
-        years = {
-            key: _integer(entry_map, path, key)
-            for key in ("first_year", "last_year")
-            if key in entry_map
-        }
-        with _model_errors(path):
-            revenues.append(
-                RevenueStream(
-                    name=_required_string(entry_map, path, "name"),
-                    year_one_amount_eur=_number(entry_map, path, "year_one_amount_eur"),
-                    escalation_fraction_per_year=_number(
-                        entry_map, path, "escalation_fraction_per_year", 0.0
-                    ),
-                    **years,
-                )
-            )
+    revenues = [
+        _parse_revenue(_mapping(entry, f"asset.revenues[{index}]"), f"asset.revenues[{index}]")
+        for index, entry in enumerate(revenues_value)
+    ]
     with _model_errors("asset"):
         return Asset(
             name=_required_string(data, "asset", "name"),
@@ -218,6 +225,7 @@ def _parse_asset(data: dict[str, Any]) -> Asset:
                 data, "asset", "opex_escalation_fraction_per_year", 0.0
             ),
             discount_rate_fraction=_number(data, "asset", "discount_rate_fraction", 0.0),
+            energy=energy,
         )
 
 
@@ -384,10 +392,10 @@ def load_scenario(path: str | Path) -> Scenario:
     _check_schema_version(root)
     if "asset" not in root:
         raise ScenarioFileError("asset is required")
-    asset = _parse_asset(_mapping(root["asset"], "asset"))
+    energy = _parse_energy(_mapping(root["energy"], "energy")) if "energy" in root else None
+    asset = _parse_asset(_mapping(root["asset"], "asset"), energy)
     loan = _parse_loan(_mapping(root["loan"], "loan")) if "loan" in root else None
     fiscal = _parse_fiscal(_mapping(root["fiscal"], "fiscal")) if "fiscal" in root else None
-    energy = _parse_energy(_mapping(root["energy"], "energy")) if "energy" in root else None
     sensitivity = (
         _parse_sensitivity(_mapping(root["sensitivity"], "sensitivity"))
         if "sensitivity" in root
@@ -402,7 +410,6 @@ def load_scenario(path: str | Path) -> Scenario:
         asset=asset,
         loan=loan,
         fiscal=fiscal,
-        energy=energy,
         sensitivity=sensitivity,
         monte_carlo=monte_carlo,
     )

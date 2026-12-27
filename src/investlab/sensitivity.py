@@ -10,7 +10,7 @@ disagree with a direct evaluation.
 
 The parameter names an evaluation supports are ``capex_eur``,
 ``discount_rate``, and ``opex_eur``, plus the name of every revenue
-stream (varying its year-1 amount), plus ``loan_principal_eur`` and
+stream (varying its year-1 amount or price), plus ``loan_principal_eur`` and
 ``loan_rate`` when a loan is given and ``tax_rate`` when fiscal rules
 are given.
 
@@ -183,7 +183,7 @@ def _apply_variant(
         fiscal = replace(fiscal, tax_rate_fraction=_resolved(fiscal.tax_rate_fraction, variant))
     else:
         revenues = tuple(
-            replace(stream, year_one_amount_eur=_resolved(stream.year_one_amount_eur, variant))
+            stream.with_base(_resolved(stream.base, variant))
             if stream.name == parameter
             else stream
             for stream in asset.revenues

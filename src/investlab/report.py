@@ -19,6 +19,7 @@ from investlab.debt import DscrRow, FinancedResult, evaluate_financed_project
 from investlab.fiscal import FiscalResult, evaluate_after_tax
 from investlab.io import SCENARIO_SCHEMA_VERSION, Scenario
 from investlab.metrics import levelized_cost, modified_internal_rate_of_return
+from investlab.models import PricedRevenue
 from investlab.montecarlo import MonteCarloResult, run_monte_carlo
 from investlab.sensitivity import SensitivityResult, run_sensitivity
 
@@ -275,10 +276,14 @@ def _assumption_rows(scenario: Scenario) -> list[tuple[str, ...]]:
         ("Project life", f"{asset.project_life_years} years"),
     ]
     for stream in asset.revenues:
-        rows.append((f"Revenue, {stream.name} (year 1)", _eur(stream.year_one_amount_eur)))
+        if isinstance(stream, PricedRevenue):
+            word, base = "Price", f"{stream.year_one_price_eur_per_mwh:,.2f} EUR/MWh"
+        else:
+            word, base = "Revenue", _eur(stream.year_one_amount_eur)
+        rows.append((f"{word}, {stream.name} (year 1)", base))
         rows.append(
             (
-                f"Revenue escalation, {stream.name}",
+                f"{word} escalation, {stream.name}",
                 f"{_percent(stream.escalation_fraction_per_year)} per year",
             )
         )
@@ -306,6 +311,8 @@ def _assumption_rows(scenario: Scenario) -> list[tuple[str, ...]]:
         rows.append(
             ("Energy degradation", f"{_percent(energy.degradation_fraction_per_year)} per year")
         )
+        followers = [s.name for s in asset.revenues if isinstance(s, PricedRevenue)]
+        rows.append(("Revenues that follow the energy", ", ".join(followers) or "none"))
     return rows
 
 
