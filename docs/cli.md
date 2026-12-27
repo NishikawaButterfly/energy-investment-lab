@@ -26,7 +26,7 @@ failing worked example in [methodology.md](methodology.md).
 | `fiscal` | Tax rate, straight-line depreciation years, optional capital grant. The grant and a loan may not add up to more than the capex. |
 | `energy` | Year-1 energy and degradation, for the levelized cost and for revenues with a price per MWh. |
 | `sensitivity` | An ordered list of one-at-a-time variants. |
-| `monte_carlo` | Runs, the mandatory seed, and one multiplier distribution per uncertain input. |
+| `monte_carlo` | Runs, the mandatory seed, and one multiplier distribution per uncertain input: `capex`, `opex`, `energy`, and under `revenue` the name of each stream. |
 
 All rates and escalations are plain fractions, so `0.07` is seven
 percent. Distributions are objects with a `kind` of `normal`, `uniform`,

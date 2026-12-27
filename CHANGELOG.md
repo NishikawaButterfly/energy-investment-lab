@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   amount in euros. It is multiplied by the energy of each year, so it falls with the
   degradation and with a lower yield. The report says which revenues do. A revenue in
   euros gives the same numbers as before. (#57)
+- The sensitivities and the Monte Carlo can vary the energy of year 1, as `energy_mwh` and
+  `energy`, when a revenue has a price per MWh. (#57)
 
 ### Changed
 
