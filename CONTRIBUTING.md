@@ -7,9 +7,10 @@ that there is a problem, and a private report will be opened for you.
 
 ## Report a wrong result
 
-Open an issue with the smallest scenario that shows it, the command, the version, and
-the value that you expected with the reason for it: a formula, a source, or a
-calculation of your own. Use made-up data. Do not send data of a real project, lender or client.
+Open an issue with the smallest scenario that shows it, the command, the version
+(`investlab --version`), and the value that you expected with the reason for it: a
+formula, a source, or a calculation of your own. Use made-up data. Do not send data of a
+real project, lender or client.
 
 ## Set up and check
 
