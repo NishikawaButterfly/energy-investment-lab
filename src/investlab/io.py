@@ -55,7 +55,13 @@ _ASSET_KEYS = {
     "opex_escalation_fraction_per_year",
     "discount_rate_fraction",
 }
-_REVENUE_KEYS = {"name", "year_one_amount_eur", "escalation_fraction_per_year"}
+_REVENUE_KEYS = {
+    "name",
+    "year_one_amount_eur",
+    "escalation_fraction_per_year",
+    "first_year",
+    "last_year",
+}
 _LOAN_KEYS = {"principal_eur", "rate_fraction", "tenor_years", "cost_of_equity_fraction"}
 _FISCAL_KEYS = {"tax_rate_fraction", "depreciation_years", "grant_eur"}
 _ENERGY_KEYS = {"year_one_energy_mwh", "degradation_fraction_per_year"}
@@ -185,6 +191,11 @@ def _parse_asset(data: dict[str, Any]) -> Asset:
         path = f"asset.revenues[{index}]"
         entry_map = _mapping(entry, path)
         _reject_unknown_keys(entry_map, path, _REVENUE_KEYS)
+        years = {
+            key: _integer(entry_map, path, key)
+            for key in ("first_year", "last_year")
+            if key in entry_map
+        }
         with _model_errors(path):
             revenues.append(
                 RevenueStream(
@@ -193,6 +204,7 @@ def _parse_asset(data: dict[str, Any]) -> Asset:
                     escalation_fraction_per_year=_number(
                         entry_map, path, "escalation_fraction_per_year", 0.0
                     ),
+                    **years,
                 )
             )
     with _model_errors("asset"):
