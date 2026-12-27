@@ -7,26 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-27
+
 ### Added
 
-- `investlab --version` prints the version that is installed.
-- Files for each release from the next one on: the package, its source archive,
-  the list of its dependencies (SBOM), and checksums. CI builds them from the tag
-  and signs where they come from. `docs/releases.md` says how to install and
-  check a release.
-- A revenue can have a `first_year` and a `last_year`, so a contract that ends and
-  the market price after it are two revenues of one scenario. A revenue without
-  them is earned in every year, as before. The report shows the years of each one.
-  (#58)
 - A revenue can have a price per MWh, `year_one_price_eur_per_mwh`, in place of an
   amount in euros. It is multiplied by the energy of each year, so it falls with the
   degradation and with a lower yield. The report says which revenues do. A revenue in
   euros gives the same numbers as before. (#57)
-- The sensitivities and the Monte Carlo can vary the energy of year 1, as `energy_mwh` and
-  `energy`, when a revenue has a price per MWh. (#57)
 - A scenario can state the energy of year 1 at P90 next to the one at P50. The report and
   `results.json` then have the NPVs, the IRRs, the paybacks, the minimum DSCR and the
   levelized cost on both. `results.json` has a new key, `p90`, which is `null` without it. (#57)
+- A revenue can have a `first_year` and a `last_year`, so a contract that ends and
+  the market price after it are two revenues of one scenario. A revenue without
+  them is earned in every year, as before. The report shows the years of each one.
+  (#58)
+- The sensitivities and the Monte Carlo can vary the energy of year 1, as `energy_mwh` and
+  `energy`, when a revenue has a price per MWh. (#57)
+- `investlab --version` prints the version that is installed.
+- Files for each release from this one on: the package, its source archive,
+  the list of its dependencies (SBOM), and checksums. CI builds them from the tag
+  and signs where they come from. `docs/releases.md` says how to install and
+  check a release.
 
 ### Changed
 
@@ -120,6 +122,7 @@ investment advice.
 - Methodology and CLI documentation, and the Meadowlark Solar Park sample
   scenario (#9, #14).
 
-[Unreleased]: https://github.com/NishikawaButterfly/energy-investment-lab/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/NishikawaButterfly/energy-investment-lab/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/NishikawaButterfly/energy-investment-lab/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/NishikawaButterfly/energy-investment-lab/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/NishikawaButterfly/energy-investment-lab/releases/tag/v0.1.0
