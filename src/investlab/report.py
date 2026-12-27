@@ -311,8 +311,8 @@ def _assumption_rows(scenario: Scenario) -> list[tuple[str, ...]]:
         rows.append(
             ("Energy degradation", f"{_percent(energy.degradation_fraction_per_year)} per year")
         )
-        followers = [s.name for s in asset.revenues if isinstance(s, PricedRevenue)]
-        rows.append(("Revenues that follow the energy", ", ".join(followers) or "none"))
+        followers = ", ".join(asset.revenues_that_follow_the_energy)
+        rows.append(("Revenues that follow the energy", followers or "none"))
     return rows
 
 
@@ -437,6 +437,8 @@ def _monte_carlo_lines(evaluation: ScenarioEvaluation) -> list[str]:
     varied.extend(f"the {name} revenue" for name in distributions.revenue_by_name)
     if distributions.opex is not None:
         varied.append("the opex")
+    if distributions.energy is not None:
+        varied.append("the energy of year 1")
     if evaluation.fiscal_result is not None:
         basis = "after-tax equity"
     elif evaluation.financed.loan is not None:
