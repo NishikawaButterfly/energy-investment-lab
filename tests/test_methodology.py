@@ -16,7 +16,7 @@ from investlab.engine import ProjectResult, evaluate_project
 from investlab.fiscal import Fiscal, FiscalResult, evaluate_after_tax
 from investlab.io import load_scenario
 from investlab.metrics import EnergyProfile, levelized_cost, modified_internal_rate_of_return
-from investlab.models import Asset, RevenueStream
+from investlab.models import Asset, PricedRevenue, RevenueStream
 from investlab.rates import present_value
 from investlab.sensitivity import (
     SensitivityRow,
@@ -49,11 +49,13 @@ CONTRACT_THEN_MARKET = replace(
         replace(ASSET.revenues[0], name="market", year_one_amount_eur=105_000.0, first_year=7),
     ),
 )
+ENERGY = EnergyProfile(year_one_energy_mwh=2_000.0, degradation_fraction_per_year=0.005)
+SALES = PricedRevenue("energy sales", 75.0, 0.02)
+SOLD_PER_MWH = replace(ASSET, revenues=(SALES,), energy=ENERGY)
 LOAN = Loan(
     principal_eur=600_000.0, rate_fraction=0.06, tenor_years=5, cost_of_equity_fraction=0.11
 )
 FISCAL = Fiscal(tax_rate_fraction=0.25, depreciation_years=10, grant_eur=100_000.0)
-ENERGY = EnergyProfile(year_one_energy_mwh=2_000.0, degradation_fraction_per_year=0.005)
 FINANCE_RATE, REINVESTMENT_RATE = 0.06, 0.04
 SENSITIVITIES = SensitivitySpec(
     variants=(
@@ -101,6 +103,7 @@ class WorkedExample:
         self.untaxed: FinancedResult = self.taxed.financed
         self.project: ProjectResult = self.untaxed.project
         self.contract = evaluate_project(CONTRACT_THEN_MARKET)
+        self.sold = evaluate_project(SOLD_PER_MWH)
         self.mirr = modified_internal_rate_of_return(
             self.project.cash_flows_eur, FINANCE_RATE, REINVESTMENT_RATE
         )
@@ -194,6 +197,18 @@ class WorkedExample:
                     money(energy),
                 ]
                 for row, opex, energy in zip(project.rows[1:], self.opex, self.energy, strict=True)
+            ],
+            "| Year | Energy (MWh) | Price | Revenue | Opex | Net flow | Discounted |": [
+                [
+                    str(row.year),
+                    money(ENERGY.energy_in_year(row.year)),
+                    money(SALES.price_in_year(row.year)),
+                    money(row.revenue_eur),
+                    money(row.opex_eur),
+                    money(row.net_cash_flow_eur),
+                    money(row.discounted_cash_flow_eur),
+                ]
+                for row in self.sold.rows[1:]
             ],
             "| Year | Net flow | Depreciation | Interest | Taxable | Loss used | Taxed base | "
             "Tax | Carryforward |": [
@@ -369,6 +384,17 @@ class WorkedExample:
             f"{money(levelized_cost(ASSET, ENERGY))} EUR/MWh",
             f"Without degradation the discounted energy would be {money(steady_energy)} MWh and "
             f"the LCOE {money(levelized_cost(ASSET, steady))} EUR/MWh",
+            # A revenue with a price per MWh
+            f"sells its energy at {whole(SALES.year_one_price_eur_per_mwh)} EUR/MWh in year 1, "
+            f"and that the price grows {percent(SALES.escalation_fraction_per_year, 0)} per year.",
+            f"Year 1 earns {whole(SALES.year_one_price_eur_per_mwh)} x "
+            f"{whole(ENERGY.year_one_energy_mwh)} = {whole(self.sold.rows[1].revenue_eur)} EUR",
+            f"each year earns 1.02 x 0.995 = {1.02 * 0.995:.4f} times the year before it, "
+            f"which is {percent(1.02 * 0.995 - 1, 2)} more and not 2%",
+            f"NPV = {money(self.sold.npv_eur)} EUR",
+            f"{money(project.npv_eur - self.sold.npv_eur)} EUR less than for a revenue in euros "
+            f"that starts at the same amount and grows "
+            f"{percent(SALES.escalation_fraction_per_year, 0)} per year",
             # Taxes
             f"in the example below, {whole(capex)} - {whole(LOAN.principal_eur)} - "
             f"{whole(FISCAL.grant_eur)} = "
