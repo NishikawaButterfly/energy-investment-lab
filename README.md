@@ -69,6 +69,11 @@ python -m pip install -e ".[dev]"
 python -m unittest discover -s tests
 ```
 
+## Contributing
+
+[Contributing](CONTRIBUTING.md) says how to report a wrong result and how to propose a
+change.
+
 ## License
 
 Released under the [MIT License](LICENSE).
