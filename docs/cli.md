@@ -24,7 +24,7 @@ failing worked example in [methodology.md](methodology.md).
 | `asset` | Name, project life, capex, revenue streams, fixed opex, escalations, discount rate. |
 | `loan` | Principal, rate, and tenor of a single annuity loan, and the cost of equity that goes with it. |
 | `fiscal` | Tax rate, straight-line depreciation years, optional capital grant. The grant and a loan may not add up to more than the capex. |
-| `energy` | Year-1 energy and degradation, enabling the levelized cost. |
+| `energy` | Year-1 energy and degradation, for the levelized cost and for revenues with a price per MWh. |
 | `sensitivity` | An ordered list of one-at-a-time variants. |
 | `monte_carlo` | Runs, the mandatory seed, and one multiplier distribution per uncertain input. |
 
@@ -34,6 +34,32 @@ or `triangular` and that kind's parameters — the same closed set the
 Monte Carlo layer documents. The seed is required in the file for the
 same reason it is required in the code: an unseeded simulation cannot be
 re-run to the same numbers, so none of its figures can be checked.
+
+Each entry of `asset.revenues` has a `name` and one of two values for
+year 1, which escalates by `escalation_fraction_per_year` every following
+year:
+
+- `year_one_amount_eur`, an amount in euros. It does not depend on the
+  energy that the asset produces.
+- `year_one_price_eur_per_mwh`, a price. The revenue is that price times
+  the energy of the year, degradation included, so the scenario needs the
+  `energy` block.
+
+`first_year` and `last_year` limit a revenue to some operating years, both
+included. Without them it is earned in every year. A contract at a fixed
+price and the market after it are then two revenues:
+
+```json
+[
+  {"name": "contract", "year_one_price_eur_per_mwh": 55.0, "last_year": 12},
+  {"name": "market", "year_one_price_eur_per_mwh": 40.0,
+   "escalation_fraction_per_year": 0.02, "first_year": 13}
+]
+```
+
+The price of the second one is still that of year 1, and escalates from
+there. The [methodology](methodology.md#a-revenue-with-a-price-per-mwh)
+works both cases by hand.
 
 A loan has to come with a cost of equity, `cost_of_equity_fraction`: the
 yearly return equity requires with that loan in place, after corporate

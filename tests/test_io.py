@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from investlab.io import ScenarioFileError, load_scenario, write_run_artifacts
+from investlab.models import PricedRevenue
 from investlab.montecarlo import Normal, Triangular, Uniform
 
 SAMPLE_PATH = Path(__file__).resolve().parent.parent / "sample-data" / "scenario.json"
@@ -132,6 +133,29 @@ class ScenarioErrorTests(ScenarioFileTestCase):
         data["asset"]["revenues"][0].update(first_year=2, last_year=3)
         stream = load_scenario(self.write_scenario(data)).asset.revenues[0]
         self.assertEqual((stream.first_year, stream.last_year), (2, 3))
+
+    def test_a_price_per_mwh_is_read(self) -> None:
+        data = minimal_data()
+        revenue = data["asset"]["revenues"][0]
+        del revenue["year_one_amount_eur"]
+        revenue["year_one_price_eur_per_mwh"] = 60.0
+        revenue["escalation_fraction_per_year"] = 0.01
+        self.assert_load_error(data, "asset: revenue stream 'sales' has a price per MWh")
+        data["energy"] = {"year_one_energy_mwh": 1_000.0}
+        asset = load_scenario(self.write_scenario(data)).asset
+        self.assertEqual(asset.revenues, (PricedRevenue("sales", 60.0, 0.01),))
+        self.assertEqual(asset.revenue_in_year(1), 60_000.0)
+
+    def test_a_revenue_has_either_an_amount_or_a_price(self) -> None:
+        for values in ({"year_one_amount_eur": 1.0, "year_one_price_eur_per_mwh": 1.0}, {}):
+            with self.subTest(values):
+                data = minimal_data()
+                data["asset"]["revenues"][0] = {"name": "sales", **values}
+                self.assert_load_error(
+                    data,
+                    "asset.revenues[0] needs one of year_one_amount_eur and "
+                    "year_one_price_eur_per_mwh",
+                )
 
     def test_a_revenue_without_years_has_none(self) -> None:
         stream = load_scenario(self.write_scenario(minimal_data())).asset.revenues[0]

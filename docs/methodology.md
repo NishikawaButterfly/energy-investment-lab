@@ -10,9 +10,10 @@ is a formula that is wrong here and in the code alike.
 ## The cash-flow table
 
 An asset spends its capex at year 0. Each operating year `t` from 1 to the
-project life earns every revenue stream escalated from its year-1 amount,
+project life earns every revenue stream escalated from its year-1 amount
 and pays the fixed opex escalated the same way. A stream can also be earned
-in [some of the years only](#a-revenue-that-starts-late-or-ends-early).
+in [some of the years only](#a-revenue-that-starts-late-or-ends-early), or
+have [a price per MWh](#a-revenue-with-a-price-per-mwh).
 
 ```
 revenue(t) = year_one_amount * (1 + escalation)^(t - 1)
@@ -358,6 +359,48 @@ Without degradation the discounted energy would be 13,420.16 MWh and
 the LCOE 90.74 EUR/MWh: degradation only ever shrinks the denominator,
 so it can only raise the levelized cost.
 
+### A revenue with a price per MWh
+
+A revenue stream can state a price per MWh in place of an amount in euros. Each year it
+earns the price of that year times the energy of that year:
+
+```
+price(t)   = year_one_price * (1 + escalation)^(t - 1)
+revenue(t) = price(t) * energy(t)
+```
+
+It therefore falls with the degradation, and with a lower yield. A revenue in euros does
+neither. A stream with a price needs the energy profile, and can have a first and a last
+year like any other.
+
+Suppose that the sample asset sells its energy at 75 EUR/MWh in year 1, and that the
+price grows 2% per year. Year 1 earns 75 × 2,000 = 150,000 EUR, as in the main table.
+From then on each year earns 1.02 × 0.995 = 1.0149 times the year before it, which is
+1.49% more and not 2%:
+
+| Year | Energy (MWh) | Price | Revenue | Opex | Net flow | Discounted |
+|-----:|-------------:|------:|--------:|-----:|---------:|-----------:|
+| 1 | 2,000.00 | 75.00 | 150,000.00 | 30,000.00 | 120,000.00 | 111,111.11 |
+| 2 | 1,990.00 | 76.50 | 152,235.00 | 30,600.00 | 121,635.00 | 104,282.41 |
+| 3 | 1,980.05 | 78.03 | 154,503.30 | 31,212.00 | 123,291.30 | 97,872.61 |
+| 4 | 1,970.15 | 79.59 | 156,805.40 | 31,836.24 | 124,969.16 | 91,856.06 |
+| 5 | 1,960.30 | 81.18 | 159,141.80 | 32,472.96 | 126,668.84 | 86,208.68 |
+| 6 | 1,950.50 | 82.81 | 161,513.01 | 33,122.42 | 128,390.59 | 80,907.85 |
+| 7 | 1,940.75 | 84.46 | 163,919.56 | 33,784.87 | 130,134.69 | 75,932.34 |
+| 8 | 1,931.04 | 86.15 | 166,361.96 | 34,460.57 | 131,901.39 | 71,262.22 |
+| 9 | 1,921.39 | 87.87 | 168,840.75 | 35,149.78 | 133,690.97 | 66,878.77 |
+| 10 | 1,911.78 | 89.63 | 171,356.48 | 35,852.78 | 135,503.70 | 62,764.43 |
+
+```
+NPV = -150,923.52 EUR
+```
+
+That is 21,662.96 EUR less than for a revenue in euros that starts at the same amount and
+grows 2% per year.
+
+At a flat price equal to the levelized cost the NPV is zero, because that is how the
+levelized cost is defined. A test holds the model to it.
+
 ## Taxes, depreciation, and grants
 
 The fiscal layer sits on top of the financed evaluation. Capex net of an
@@ -576,7 +619,7 @@ A sensitivity spec is an ordered list of variants, each changing exactly
 one parameter — as a multiplier on the base value or an absolute
 replacement — while everything else stays at base. The parameters are
 `capex_eur`, `discount_rate`, and `opex_eur`, plus every revenue
-stream's year-1 amount addressed by the stream's name, plus
+stream's year-1 amount or price addressed by the stream's name, plus
 `loan_principal_eur` and `loan_rate` when the evaluation has a loan and
 `tax_rate` when it has fiscal rules. Base and variants together are
 capped at 32 runs, and unknown parameters are rejected with the exact
@@ -634,7 +677,7 @@ pays back — its IRR turns negative and both paybacks vanish.
 ## Monte Carlo simulation
 
 Uncertainty enters as dimensionless multipliers on three inputs: the
-capex, any revenue stream's year-1 amount (picked by name), and the
+capex, any revenue stream's year-1 amount or price (picked by name), and the
 fixed opex. Each uncertain input gets one distribution from a closed
 set — `Normal(mean, stddev)` truncated below at a floor, `Uniform(low,
 high)`, or `Triangular(low, mode, high)` — and every run multiplies the

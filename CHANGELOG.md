@@ -14,14 +14,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the list of its dependencies (SBOM), and checksums. CI builds them from the tag
   and signs where they come from. `docs/releases.md` says how to install and
   check a release.
-
 - A revenue can have a `first_year` and a `last_year`, so a contract that ends and
   the market price after it are two revenues of one scenario. A revenue without
   them is earned in every year, as before. The report shows the years of each one.
   (#58)
+- A revenue can have a price per MWh, `year_one_price_eur_per_mwh`, in place of an
+  amount in euros. It is multiplied by the energy of each year, so it falls with the
+  degradation and with a lower yield. The report says which revenues do. A revenue in
+  euros gives the same numbers as before. (#57)
 
 ### Changed
 
+- In Python, the energy profile belongs to the asset: `Asset` takes it as `energy`, and
+  `Scenario` no longer does. `scenario.energy` still reads it.
 - A test reads the methodology and compares every figure in it with the model.
   Before, a wrong digit in most of the document went unnoticed (#55).
 
