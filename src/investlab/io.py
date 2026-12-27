@@ -65,7 +65,11 @@ _REVENUE_KEYS = {
 }
 _LOAN_KEYS = {"principal_eur", "rate_fraction", "tenor_years", "cost_of_equity_fraction"}
 _FISCAL_KEYS = {"tax_rate_fraction", "depreciation_years", "grant_eur"}
-_ENERGY_KEYS = {"year_one_energy_mwh", "degradation_fraction_per_year"}
+_ENERGY_KEYS = {
+    "year_one_energy_mwh",
+    "p90_year_one_energy_mwh",
+    "degradation_fraction_per_year",
+}
 _SENSITIVITY_KEYS = {"variants"}
 _VARIANT_KEYS = {"parameter", "mode", "value"}
 _MONTE_CARLO_KEYS = {"runs", "seed", "distributions"}
@@ -102,6 +106,22 @@ class Scenario:
     fiscal: Fiscal | None
     sensitivity: SensitivitySpec | None
     monte_carlo: MonteCarloBlock | None
+    p90_energy: EnergyProfile | None = None
+    """The yield that is exceeded with a probability of 90%, beside the one of the asset."""
+
+    def __post_init__(self) -> None:
+        if self.p90_energy is None:
+            return
+        if self.p90_energy.year_one_energy_mwh > (self.year_one_energy_mwh or 0.0):
+            raise ValueError("the P90 yield must not exceed the P50 one")
+        if not self.asset.revenues_that_follow_the_energy:
+            raise ValueError("the P90 yield changes no NPV: no revenue has a price per MWh")
+
+    @property
+    def year_one_energy_mwh(self) -> float | None:
+        """The energy of year 1 in the energy block."""
+
+        return self.energy.year_one_energy_mwh if self.energy is not None else None
 
     @property
     def energy(self) -> EnergyProfile | None:
@@ -255,11 +275,11 @@ def _parse_fiscal(data: dict[str, Any]) -> Fiscal:
         )
 
 
-def _parse_energy(data: dict[str, Any]) -> EnergyProfile:
+def _parse_energy(data: dict[str, Any], year_one: str) -> EnergyProfile:
     _reject_unknown_keys(data, "energy", _ENERGY_KEYS)
     with _model_errors("energy"):
         return EnergyProfile(
-            year_one_energy_mwh=_number(data, "energy", "year_one_energy_mwh"),
+            year_one_energy_mwh=_number(data, "energy", year_one),
             degradation_fraction_per_year=_number(
                 data, "energy", "degradation_fraction_per_year", 0.0
             ),
@@ -392,7 +412,8 @@ def load_scenario(path: str | Path) -> Scenario:
     _check_schema_version(root)
     if "asset" not in root:
         raise ScenarioFileError("asset is required")
-    energy = _parse_energy(_mapping(root["energy"], "energy")) if "energy" in root else None
+    energy_data = _mapping(root["energy"], "energy") if "energy" in root else {}
+    energy = _parse_energy(energy_data, "year_one_energy_mwh") if "energy" in root else None
     asset = _parse_asset(_mapping(root["asset"], "asset"), energy)
     loan = _parse_loan(_mapping(root["loan"], "loan")) if "loan" in root else None
     fiscal = _parse_fiscal(_mapping(root["fiscal"], "fiscal")) if "fiscal" in root else None
@@ -406,13 +427,16 @@ def load_scenario(path: str | Path) -> Scenario:
         if "monte_carlo" in root
         else None
     )
-    return Scenario(
-        asset=asset,
-        loan=loan,
-        fiscal=fiscal,
-        sensitivity=sensitivity,
-        monte_carlo=monte_carlo,
-    )
+    p90 = "p90_year_one_energy_mwh"
+    with _model_errors("energy"):
+        return Scenario(
+            asset=asset,
+            loan=loan,
+            fiscal=fiscal,
+            sensitivity=sensitivity,
+            monte_carlo=monte_carlo,
+            p90_energy=_parse_energy(energy_data, p90) if p90 in energy_data else None,
+        )
 
 
 def _stage_text(path: Path, content: str) -> Path:

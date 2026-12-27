@@ -12,7 +12,7 @@ the clock: the same scenario always renders the same bytes.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from typing import Any
 
 from investlab.debt import DscrRow, FinancedResult, evaluate_financed_project
@@ -46,6 +46,8 @@ class ScenarioEvaluation:
     lcoe_eur_per_mwh: float | None
     sensitivity: SensitivityResult | None
     monte_carlo: MonteCarloResult | None
+    p90: ScenarioEvaluation | None = None
+    """The same case on the P90 yield, without sensitivities or simulation."""
 
     @property
     def minimum_dscr_row(self) -> DscrRow | None:
@@ -107,6 +109,19 @@ def evaluate_scenario(scenario: Scenario) -> ScenarioEvaluation:
             if scenario.monte_carlo is not None
             else None
         ),
+        p90=(
+            evaluate_scenario(
+                replace(
+                    scenario,
+                    asset=replace(asset, energy=scenario.p90_energy),
+                    sensitivity=None,
+                    monte_carlo=None,
+                    p90_energy=None,
+                )
+            )
+            if scenario.p90_energy is not None
+            else None
+        ),
     )
 
 
@@ -119,18 +134,13 @@ def _funding(scenario: Scenario) -> dict[str, float]:
     return {"loan_eur": loan, "grant_eur": grant, "equity_eur": equity}
 
 
-def results_payload(evaluation: ScenarioEvaluation) -> dict[str, Any]:
-    """Every computed number as one JSON-ready dictionary.
-
-    The Monte Carlo section keeps the seed, the run count, and the raw
-    per-run values, so any summary figure can be recomputed and checked.
-    """
+def _figures(evaluation: ScenarioEvaluation) -> dict[str, Any]:
+    """The figures of one case, as the results file has them."""
 
     financed = evaluation.financed
     project = financed.project
     tax_basis = "after_tax" if evaluation.fiscal_result is not None else "pre_tax"
-    base: dict[str, Any] = {
-        "funding": _funding(evaluation.scenario),
+    figures: dict[str, Any] = {
         "project": {
             "npv_eur": project.npv_eur,
             "irr_fraction": project.irr_fraction,
@@ -144,17 +154,17 @@ def results_payload(evaluation: ScenarioEvaluation) -> dict[str, Any]:
         "lcoe_eur_per_mwh": evaluation.lcoe_eur_per_mwh,
     }
     if financed.loan is not None:
-        base["equity"] = {
+        figures["equity"] = {
             "npv_eur": financed.equity_npv_eur,
             "irr_fraction": financed.equity_irr_fraction,
             "cost_of_equity_fraction": financed.equity_discount_rate_fraction,
         }
     minimum = evaluation.minimum_dscr_row
     if minimum is not None:
-        base["minimum_dscr"] = {"tax_basis": tax_basis, **asdict(minimum)}
+        figures["minimum_dscr"] = {"tax_basis": tax_basis, **asdict(minimum)}
     if evaluation.fiscal_result is not None:
         taxed = evaluation.fiscal_result
-        base["after_tax"] = {
+        figures["after_tax"] = {
             "npv_eur": taxed.after_tax_npv_eur,
             "npv_without_loan_eur": evaluation.after_tax_npv_without_loan_eur,
             "irr_fraction": taxed.after_tax_irr_fraction,
@@ -163,6 +173,18 @@ def results_payload(evaluation: ScenarioEvaluation) -> dict[str, Any]:
             "equity_npv_eur": taxed.after_tax_equity_npv_eur,
             "equity_irr_fraction": taxed.after_tax_equity_irr_fraction,
         }
+    return figures
+
+
+def results_payload(evaluation: ScenarioEvaluation) -> dict[str, Any]:
+    """Every computed number as one JSON-ready dictionary.
+
+    The Monte Carlo section keeps the seed, the run count, and the raw
+    per-run values, so any summary figure can be recomputed and checked.
+    """
+
+    tax_basis = "after_tax" if evaluation.fiscal_result is not None else "pre_tax"
+    p90 = evaluation.p90
     payload: dict[str, Any] = {
         "schema_version": SCENARIO_SCHEMA_VERSION,
         "asset_name": evaluation.scenario.asset.name,
@@ -173,7 +195,12 @@ def results_payload(evaluation: ScenarioEvaluation) -> dict[str, Any]:
             "energy": "MWh",
             "levelized_cost": "EUR/MWh",
         },
-        "base": base,
+        "base": {"funding": _funding(evaluation.scenario), **_figures(evaluation)},
+        "p90": (
+            {"year_one_energy_mwh": p90.scenario.year_one_energy_mwh, **_figures(p90)}
+            if p90 is not None
+            else None
+        ),
         "sensitivity": None,
         "monte_carlo": None,
     }
@@ -325,7 +352,9 @@ def _funding_rows(scenario: Scenario) -> list[tuple[str, ...]]:
     return [(name, _eur(amount), _percent(amount / capex)) for name, amount in rows]
 
 
-def _base_case_lines(evaluation: ScenarioEvaluation) -> list[str]:
+def _metric_rows(evaluation: ScenarioEvaluation) -> list[tuple[str, ...]]:
+    """The figures of one case, as the report has them."""
+
     financed = evaluation.financed
     project = financed.project
     taxed = evaluation.fiscal_result
@@ -365,9 +394,31 @@ def _base_case_lines(evaluation: ScenarioEvaluation) -> list[str]:
         rows.append((f"Minimum DSCR ({tax_basis})", f"{minimum.dscr:.2f} (year {minimum.year})"))
     if evaluation.lcoe_eur_per_mwh is not None:
         rows.append(("Levelized cost of energy", f"{evaluation.lcoe_eur_per_mwh:.2f} EUR/MWh"))
+    return rows
 
+
+def _p90_lines(p50: ScenarioEvaluation, p90: ScenarioEvaluation) -> list[str]:
+    """The base case beside the same case on the P90 yield."""
+
+    rows = [
+        (*of_p50, of_p90[-1])
+        for of_p50, of_p90 in zip(_metric_rows(p50), _metric_rows(p90), strict=True)
+    ]
+    return [
+        "The base case takes the yield that is exceeded with a probability of 50% (P50). "
+        "This table sets it beside the yield that is exceeded with 90% (P90): "
+        f"{p90.scenario.year_one_energy_mwh:,.0f} MWh in year 1 instead of "
+        f"{p50.scenario.year_one_energy_mwh:,.0f}, with the same degradation.",
+        "",
+        *_table(("Metric", "P50", "P90"), rows),
+    ]
+
+
+def _base_case_lines(evaluation: ScenarioEvaluation) -> list[str]:
+    financed = evaluation.financed
+    taxed = evaluation.fiscal_result
     rate = evaluation.scenario.asset.discount_rate_fraction
-    headline_npv = taxed.after_tax_npv_eur if taxed is not None else project.npv_eur
+    headline_npv = taxed.after_tax_npv_eur if taxed is not None else financed.project.npv_eur
     basis = "after-tax project" if taxed is not None else "project"
     verdict = "clears" if headline_npv > 0 else "does not clear"
     closing = (
@@ -385,7 +436,7 @@ def _base_case_lines(evaluation: ScenarioEvaluation) -> list[str]:
                 " The after-tax project figures count the tax that the loan's interest "
                 "saves; the NPV without the loan does not."
             )
-    lines = _table(("Metric", "Value"), rows)
+    lines = _table(("Metric", "Value"), _metric_rows(evaluation))
     lines.append("")
     lines.append(closing)
     return lines
@@ -509,6 +560,8 @@ def render_report(evaluation: ScenarioEvaluation, source_name: str) -> str:
     lines.append("")
     lines.extend(_base_case_lines(evaluation))
     lines.append("")
+    if evaluation.p90 is not None:
+        lines.extend(("## P90 case", "", *_p90_lines(evaluation, evaluation.p90), ""))
     lines.append("## Sensitivity")
     lines.append("")
     lines.extend(_sensitivity_lines(evaluation))
