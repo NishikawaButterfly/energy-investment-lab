@@ -4,7 +4,8 @@ The kernel evaluates assets handed to it as Python objects. The CLI wraps
 that in one JSON document — the scenario — so a whole investment case can
 be described, versioned, and rerun from a single file. `investlab run`
 evaluates a scenario and writes two artifacts; `investlab validate`
-checks a file without evaluating anything.
+checks a file without evaluating anything. `investlab --version` prints
+the version that is installed.
 
 ## The scenario document
 

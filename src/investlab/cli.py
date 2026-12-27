@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 from typing import Any, NoReturn
 
+import investlab
 from investlab.io import Scenario, load_scenario, write_run_artifacts
 from investlab.report import evaluate_scenario, render_report, results_payload
 
@@ -16,6 +17,7 @@ def _parser() -> argparse.ArgumentParser:
         prog="investlab",
         description="Evaluate energy asset investment scenarios from a JSON file.",
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {investlab.__version__}")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     validate = subparsers.add_parser(
