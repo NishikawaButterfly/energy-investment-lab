@@ -282,6 +282,8 @@ def _assumption_rows(scenario: Scenario) -> list[tuple[str, ...]]:
                 f"{_percent(stream.escalation_fraction_per_year)} per year",
             )
         )
+        first, last = stream.first_year or 1, stream.last_year or asset.project_life_years
+        rows.append((f"Revenue years, {stream.name}", f"{first} to {last}"))
     rows.append(("Fixed opex (year 1)", _eur(asset.fixed_opex_eur)))
     rows.append(
         ("Opex escalation", f"{_percent(asset.opex_escalation_fraction_per_year)} per year")

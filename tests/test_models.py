@@ -43,6 +43,33 @@ class RevenueStreamTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "year must be one or greater"):
             stream().amount_in_year(0)
 
+    def test_a_stream_earns_from_its_first_year_to_its_last(self) -> None:
+        dated = stream(first_year=3, last_year=5)
+        earning = [year for year in range(1, 11) if dated.amount_in_year(year)]
+        self.assertEqual(earning, [3, 4, 5])
+
+    def test_a_stream_that_starts_later_escalates_from_year_one(self) -> None:
+        for year in (7, 10):
+            self.assertEqual(
+                stream(first_year=7).amount_in_year(year), stream().amount_in_year(year)
+            )
+
+    def test_years_that_are_not_operating_years_are_rejected(self) -> None:
+        for name in ("first_year", "last_year"):
+            for value in (0, -1, 2.0, True, "3"):
+                with (
+                    self.subTest(name=name, value=value),
+                    self.assertRaisesRegex(
+                        ValueError, f"{name} must be a whole number of 1 or more"
+                    ),
+                ):
+                    stream(**{name: value})
+
+    def test_a_last_year_before_the_first_is_rejected(self) -> None:
+        with self.assertRaisesRegex(ValueError, "last_year must not be before first_year"):
+            stream(first_year=5, last_year=4)
+        self.assertEqual(stream(first_year=5, last_year=5).amount_in_year(4), 0.0)
+
     def test_blank_name_is_rejected(self) -> None:
         with self.assertRaisesRegex(ValueError, "name must not be blank"):
             stream(name="   ")
@@ -65,6 +92,21 @@ class RevenueStreamTests(unittest.TestCase):
 
 
 class AssetTests(unittest.TestCase):
+    def test_a_year_after_the_project_life_is_rejected_naming_the_stream(self) -> None:
+        for name in ("first_year", "last_year"):
+            with (
+                self.subTest(name=name),
+                self.assertRaisesRegex(
+                    ValueError,
+                    f"{name} of revenue stream 'energy sales' is 11, "
+                    "but the last year of the project is 10",
+                ),
+            ):
+                asset(revenues=(stream(**{name: 11}),))
+        self.assertEqual(
+            asset(revenues=(stream(last_year=10),)).revenue_in_year(9), stream().amount_in_year(9)
+        )
+
     def test_a_valid_asset_is_accepted(self) -> None:
         built = asset()
         self.assertEqual(built.project_life_years, 10)

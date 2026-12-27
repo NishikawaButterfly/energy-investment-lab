@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from dataclasses import replace
 
 from investlab.debt import Loan
 from investlab.fiscal import Fiscal
@@ -45,6 +46,19 @@ def scenario_with(
         sensitivity=sensitivity,
         monte_carlo=monte_carlo,
     )
+
+
+class RevenueYearsTests(unittest.TestCase):
+    def test_the_report_shows_the_years_of_each_revenue(self) -> None:
+        contract = replace(worked_asset().revenues[0], name="contract", last_year=6)
+        market = RevenueStream(name="market", year_one_amount_eur=105_000.0, first_year=7)
+        fees = RevenueStream(name="fees", year_one_amount_eur=1_000.0)
+        asset = replace(worked_asset(), revenues=(contract, market, fees))
+        evaluation = evaluate_scenario(replace(scenario_with(), asset=asset))
+        report = render_report(evaluation, source_name="scenario.json")
+        self.assertIn("| Revenue years, contract | 1 to 6 |", report)
+        self.assertIn("| Revenue years, market | 7 to 10 |", report)
+        self.assertIn("| Revenue years, fees | 1 to 10 |", report)
 
 
 class UnleveredReportTests(unittest.TestCase):

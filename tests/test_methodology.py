@@ -12,7 +12,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from investlab.debt import FinancedResult, Loan, evaluate_financed_project
-from investlab.engine import ProjectResult
+from investlab.engine import ProjectResult, evaluate_project
 from investlab.fiscal import Fiscal, FiscalResult, evaluate_after_tax
 from investlab.io import load_scenario
 from investlab.metrics import EnergyProfile, levelized_cost, modified_internal_rate_of_return
@@ -41,6 +41,13 @@ ASSET = Asset(
     fixed_opex_eur=30_000.0,
     opex_escalation_fraction_per_year=0.02,
     discount_rate_fraction=0.08,
+)
+CONTRACT_THEN_MARKET = replace(
+    ASSET,
+    revenues=(
+        replace(ASSET.revenues[0], name="contract", last_year=6),
+        replace(ASSET.revenues[0], name="market", year_one_amount_eur=105_000.0, first_year=7),
+    ),
 )
 LOAN = Loan(
     principal_eur=600_000.0, rate_fraction=0.06, tenor_years=5, cost_of_equity_fraction=0.11
@@ -93,6 +100,7 @@ class WorkedExample:
         self.taxed: FiscalResult = evaluate_after_tax(ASSET, FISCAL, LOAN)
         self.untaxed: FinancedResult = self.taxed.financed
         self.project: ProjectResult = self.untaxed.project
+        self.contract = evaluate_project(CONTRACT_THEN_MARKET)
         self.mirr = modified_internal_rate_of_return(
             self.project.cash_flows_eur, FINANCE_RATE, REINVESTMENT_RATE
         )
@@ -132,6 +140,16 @@ class WorkedExample:
                     money(row.cumulative_discounted_cash_flow_eur),
                 ]
                 for row in project.rows
+            ],
+            "| Year | Contract | Market | Opex | Net flow | Discounted |": [
+                [
+                    str(row.year),
+                    *(money(s.amount_in_year(row.year)) for s in CONTRACT_THEN_MARKET.revenues),
+                    money(row.opex_eur),
+                    money(row.net_cash_flow_eur),
+                    money(row.discounted_cash_flow_eur),
+                ]
+                for row in self.contract.rows[5:]
             ],
             "| Year | Net flow | 1.04^(10-t) | Future value |": [
                 [
@@ -259,6 +277,9 @@ class WorkedExample:
         inflows = project.npv_eur + capex
         sales = ASSET.revenues[0].year_one_amount_eur
         fifth = (sales_up.npv_eur - sales_down.npv_eur) / 2
+        contract, market = CONTRACT_THEN_MARKET.revenues
+        lost = 1 - market.year_one_amount_eur / contract.year_one_amount_eur
+        late = sum(row.discounted_cash_flow_eur for row in project.rows[7:])
         return [
             # The worked example
             f"Capex: {whole(capex)} EUR at year 0",
@@ -281,6 +302,20 @@ class WorkedExample:
             f"simple payback = 7 + {money(-rows[7].cumulative_cash_flow_eur)} / {money(net[8])} = "
             f"{years(project.simple_payback_years)} years",
             f"still {money(rows[10].cumulative_discounted_cash_flow_eur)} at year 10",
+            # A revenue that ends and another that follows it
+            f"the {whole(contract.year_one_amount_eur)} EUR of the example are paid under a "
+            f"contract that ends with year 6, and that the market pays {percent(lost, 0)} less "
+            f"from year 7 on. That is a second stream of {whole(market.year_one_amount_eur)} EUR "
+            f"in year 1, at the same {percent(market.escalation_fraction_per_year, 0)} per year.",
+            f"Year 7 earns {whole(market.year_one_amount_eur)} x 1.02\N{SUPERSCRIPT SIX} = "
+            f"{whole(market.year_one_amount_eur)} x {factor(1.02**6)} = "
+            f"{money(self.contract.rows[7].revenue_eur)}.",
+            f"The discounted net flows of the last four years are {money(late)} in the main "
+            f"table, so their revenue, which is 150/120 of the net flow, is worth "
+            f"{money(late * 150 / 120)}. Losing {percent(lost, 0)} of it takes "
+            f"{money(late * 150 / 120 * lost)} off the NPV:",
+            f"NPV = {money(project.npv_eur)} - {money(late * 150 / 120 * lost)} = "
+            f"{money(self.contract.npv_eur)} EUR",
             # MIRR
             "with a 6% finance rate and a 4% reinvestment rate",
             f"|PV_negative| = {money(capex)} exactly",

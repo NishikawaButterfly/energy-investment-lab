@@ -11,7 +11,8 @@ is a formula that is wrong here and in the code alike.
 
 An asset spends its capex at year 0. Each operating year `t` from 1 to the
 project life earns every revenue stream escalated from its year-1 amount,
-and pays the fixed opex escalated the same way:
+and pays the fixed opex escalated the same way. A stream can also be earned
+in [some of the years only](#a-revenue-that-starts-late-or-ends-early).
 
 ```
 revenue(t) = year_one_amount * (1 + escalation)^(t - 1)
@@ -89,6 +90,44 @@ simple payback = 7 + 107,885.99 / 137,842.28 = 7.7827 years
 Discounted payback applies the same rule to the cumulative discounted
 column. That column is still -129,260.55 at year 10, so the discounted
 payback never happens and the engine reports none.
+
+### A revenue that starts late or ends early
+
+A revenue stream can state a `first_year`, a `last_year`, or both. They are operating
+years, counted as in the table, and both are included. Year 1 is the first year after
+the capex. Outside those years the stream earns nothing. A stream that states neither
+earns in every year of the project.
+
+The amount is always the one of year 1, also for a stream that starts later, and it
+escalates from year 1 and not from the first year of the stream:
+
+```
+revenue(t) = year_one_amount * (1 + escalation)^(t - 1)   from first_year to last_year
+revenue(t) = 0                                            in any other year
+```
+
+A contract and the market price that follows it can therefore both be given in the
+money of year 1. Suppose that the 150,000 EUR of the example are paid under a contract
+that ends with year 6, and that the market pays 30% less from year 7 on. That is a
+second stream of 105,000 EUR in year 1, at the same 2% per year. From year 5:
+
+| Year | Contract | Market | Opex | Net flow | Discounted |
+|-----:|---------:|-------:|-----:|---------:|-----------:|
+| 5 | 162,364.82 | 0.00 | 32,472.96 | 129,891.86 | 88,402.22 |
+| 6 | 165,612.12 | 0.00 | 33,122.42 | 132,489.70 | 83,490.98 |
+| 7 | 0.00 | 118,247.05 | 33,784.87 | 84,462.18 | 49,282.87 |
+| 8 | 0.00 | 120,612.00 | 34,460.57 | 86,151.43 | 46,544.93 |
+| 9 | 0.00 | 123,024.24 | 35,149.78 | 87,874.45 | 43,959.10 |
+| 10 | 0.00 | 125,484.72 | 35,852.78 | 89,631.94 | 41,516.93 |
+
+Year 7 earns 105,000 × 1.02⁶ = 105,000 × 1.126162 = 118,247.05. Up to year 6
+nothing changes. The discounted net flows of the last four years are 290,086.15 in
+the main table, so their revenue, which is 150/120 of the net flow, is worth
+362,607.69. Losing 30% of it takes 108,782.31 off the NPV:
+
+```
+NPV = -129,260.55 - 108,782.31 = -238,042.86 EUR
+```
 
 ## Modified IRR (MIRR)
 

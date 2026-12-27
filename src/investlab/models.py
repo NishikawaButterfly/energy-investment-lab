@@ -42,23 +42,43 @@ def _require_escalation(name: str, value: float) -> None:
 
 @dataclass(frozen=True, slots=True)
 class RevenueStream:
-    """One revenue line: a year-1 amount that escalates every following year."""
+    """One revenue line: a year-1 amount that escalates every following year.
+
+    It is earned from ``first_year`` to ``last_year``, both included and counted
+    as operating years. Without them it is earned from year 1 to the end of the
+    project. The amount is the one of year 1 also for a line that starts later.
+    """
 
     name: str
     year_one_amount_eur: float
     escalation_fraction_per_year: float = 0.0
+    first_year: int | None = None
+    last_year: int | None = None
 
     def __post_init__(self) -> None:
         if not self.name.strip():
             raise ValueError("revenue stream name must not be blank")
         _require_positive_money("year_one_amount_eur", self.year_one_amount_eur)
         _require_escalation("escalation_fraction_per_year", self.escalation_fraction_per_year)
+        for name, year in self.stated_years():
+            if isinstance(year, bool) or not isinstance(year, int) or year < 1:
+                raise ValueError(f"{name} must be a whole number of 1 or more")
+        if self.first_year and self.last_year and self.last_year < self.first_year:
+            raise ValueError("last_year must not be before first_year")
+
+    def stated_years(self) -> list[tuple[str, int]]:
+        """The names and values of the years that the line states."""
+
+        years = (("first_year", self.first_year), ("last_year", self.last_year))
+        return [(name, year) for name, year in years if year is not None]
 
     def amount_in_year(self, year: int) -> float:
-        """Escalated amount for operating ``year``; year 1 is the base amount."""
+        """Escalated amount for operating ``year``, or zero if the line earns nothing then."""
 
         if year < 1:
             raise ValueError("year must be one or greater")
+        if year < (self.first_year or 1) or year > (self.last_year or year):
+            return 0.0
         return self.year_one_amount_eur * (1 + self.escalation_fraction_per_year) ** (year - 1)
 
 
@@ -95,6 +115,13 @@ class Asset:
         names = [stream.name for stream in self.revenues]
         if len(set(names)) != len(names):
             raise ValueError("revenue stream names must be unique")
+        for stream in self.revenues:
+            for name, year in stream.stated_years():
+                if year > self.project_life_years:
+                    raise ValueError(
+                        f"{name} of revenue stream {stream.name!r} is {year}, "
+                        f"but the last year of the project is {self.project_life_years}"
+                    )
         _require_nonnegative_money("fixed_opex_eur", self.fixed_opex_eur)
         _require_escalation(
             "opex_escalation_fraction_per_year", self.opex_escalation_fraction_per_year
