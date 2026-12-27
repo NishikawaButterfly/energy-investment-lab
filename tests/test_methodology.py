@@ -51,6 +51,7 @@ CONTRACT_THEN_MARKET = replace(
 )
 ENERGY = EnergyProfile(year_one_energy_mwh=2_000.0, degradation_fraction_per_year=0.005)
 SALES = PricedRevenue("energy sales", 75.0, 0.02)
+P90_ENERGY = replace(ENERGY, year_one_energy_mwh=1_800.0)
 SOLD_PER_MWH = replace(ASSET, revenues=(SALES,), energy=ENERGY)
 LOAN = Loan(
     principal_eur=600_000.0, rate_fraction=0.06, tenor_years=5, cost_of_equity_fraction=0.11
@@ -104,6 +105,7 @@ class WorkedExample:
         self.project: ProjectResult = self.untaxed.project
         self.contract = evaluate_project(CONTRACT_THEN_MARKET)
         self.sold = evaluate_project(SOLD_PER_MWH)
+        self.sold_p90 = evaluate_project(replace(SOLD_PER_MWH, energy=P90_ENERGY))
         self.mirr = modified_internal_rate_of_return(
             self.project.cash_flows_eur, FINANCE_RATE, REINVESTMENT_RATE
         )
@@ -395,6 +397,14 @@ class WorkedExample:
             f"{money(project.npv_eur - self.sold.npv_eur)} EUR less than for a revenue in euros "
             f"that starts at the same amount and grows "
             f"{percent(SALES.escalation_fraction_per_year, 0)} per year",
+            # The P90 yield
+            f"sells {whole(ENERGY.year_one_energy_mwh)} MWh in year 1 at P50 and "
+            f"{whole(P90_ENERGY.year_one_energy_mwh)} MWh at P90, which is "
+            f"{percent(1 - P90_ENERGY.year_one_energy_mwh / ENERGY.year_one_energy_mwh, 0)} less",
+            f"is worth {money(self.sold.npv_eur)} + {money(capex + opex)} = "
+            f"{money(self.sold.npv_eur + capex + opex)} EUR at P50",
+            f"NPV at P90 = {money(self.sold.npv_eur)} - 10% x "
+            f"{money(self.sold.npv_eur + capex + opex)} = {money(self.sold_p90.npv_eur)} EUR",
             # Taxes
             f"in the example below, {whole(capex)} - {whole(LOAN.principal_eur)} - "
             f"{whole(FISCAL.grant_eur)} = "
