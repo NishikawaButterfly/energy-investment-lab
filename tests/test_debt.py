@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from decimal import Decimal, localcontext
 
 from investlab.debt import Loan, build_amortization, evaluate_financed_project
 from investlab.engine import evaluate_project
@@ -40,6 +41,19 @@ def worked_loan(**overrides: object) -> Loan:
     return Loan(**fields)  # type: ignore[arg-type]
 
 
+def exact_payment(loan: Loan) -> Decimal:
+    """The payment whose present value is the principal, to 60 digits.
+
+    It divides the principal by the sum of the discount factors, one for each
+    year, and does not use the closed form of the annuity.
+    """
+
+    with localcontext(prec=60):
+        growth = 1 + Decimal(loan.rate_fraction)
+        discount_factors = [1 / growth**year for year in range(1, loan.tenor_years + 1)]
+        return Decimal(loan.principal_eur) / sum(discount_factors)
+
+
 class LoanTests(unittest.TestCase):
     def test_annuity_factor_and_payment_match_the_docs(self) -> None:
         loan = worked_loan()
@@ -53,6 +67,29 @@ class LoanTests(unittest.TestCase):
         rows = build_amortization(loan)
         self.assertEqual([row.interest_eur for row in rows], [0.0, 0.0, 0.0, 0.0])
         self.assertEqual(rows[-1].closing_balance_eur, 0.0)
+
+    def test_the_payment_is_exact_at_any_rate(self) -> None:
+        for tenor in (5, 15, 50):
+            for rate in (1e-17, 1e-14, 1e-12, 1e-10, 1e-8, 0.03, 0.055, 0.12, 1.0):
+                with self.subTest(tenor=tenor, rate=rate):
+                    loan = worked_loan(
+                        principal_eur=7_000_000.0, rate_fraction=rate, tenor_years=tenor
+                    )
+                    expected = exact_payment(loan)
+                    error = abs(Decimal(loan.annuity_payment_eur) / expected - 1)
+                    self.assertLessEqual(error, Decimal("1e-12"))
+
+    def test_the_payment_goes_to_equal_parts_as_the_rate_goes_to_zero(self) -> None:
+        for tenor in (5, 15, 50):
+            equal_part = worked_loan(rate_fraction=0.0, tenor_years=tenor).annuity_payment_eur
+            # The last one is the smallest number above zero that a float can hold.
+            for rate in (1e-4, 1e-6, 1e-8, 1e-10, 1e-12, 1e-14, 1e-16, 1e-17, 1e-100, 5e-324):
+                with self.subTest(tenor=tenor, rate=rate):
+                    loan = worked_loan(rate_fraction=rate, tenor_years=tenor)
+                    # Interest adds less than one year of it on the whole principal.
+                    excess = loan.annuity_payment_eur / equal_part - 1
+                    self.assertGreaterEqual(excess, -1e-14)
+                    self.assertLessEqual(excess, rate * tenor + 1e-14)
 
     def test_principal_must_be_positive_and_finite(self) -> None:
         with self.assertRaisesRegex(ValueError, "principal_eur must be greater than zero"):
@@ -111,6 +148,11 @@ class AmortizationTests(unittest.TestCase):
         for previous, current in zip(self.rows, self.rows[1:], strict=False):
             self.assertEqual(current.opening_balance_eur, previous.closing_balance_eur)
         self.assertAlmostEqual(sum(row.principal_eur for row in self.rows), 600_000.0, places=6)
+
+    def test_the_last_payment_equals_the_others_at_a_rate_close_to_zero(self) -> None:
+        loan = worked_loan(principal_eur=7_000_000.0, rate_fraction=1e-14, tenor_years=15)
+        rows = build_amortization(loan)
+        self.assertAlmostEqual(rows[-1].payment_eur, rows[0].payment_eur, places=6)
 
 
 class FinancedProjectTests(unittest.TestCase):
