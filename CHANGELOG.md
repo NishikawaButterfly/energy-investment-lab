@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The yearly payment of a loan is right for a rate close to zero. For a loan of
+  7,000,000 EUR over 15 years it was 373 EUR too high at a rate of 1e-14, and a
+  rate of 1e-17 stopped with a division by zero. The report of the
+  sample scenario stays the same; the figures of its `results.json` move by at most
+  three parts in 10^15. (#68)
+
 ## [0.3.0] - 2026-12-27
 
 ### Added
