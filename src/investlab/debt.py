@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from math import isfinite
+from math import expm1, isfinite, log1p
 
 from investlab.engine import ProjectResult, evaluate_project, internal_rate_of_return
 from investlab.models import Asset
@@ -64,7 +64,10 @@ class Loan:
 
         if self.rate_fraction == 0:
             return self.principal_eur / self.tenor_years
-        factor = self.rate_fraction / (1 - (1 + self.rate_fraction) ** -self.tenor_years)
+        # 1 - (1 + rate) ** -years, without the subtraction that loses the
+        # digits of a rate close to zero.
+        denominator = -expm1(-self.tenor_years * log1p(self.rate_fraction))
+        factor = self.rate_fraction / denominator
         return self.principal_eur * factor
 
 

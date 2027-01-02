@@ -195,6 +195,17 @@ annuity factor = r / (1 - (1 + r)^-n)
 payment        = P * annuity factor
 ```
 
+For a rate close to zero, `(1 + r)^-n` is so close to 1 that the subtraction
+loses the digits that matter. The model therefore computes the same factor as
+
+```
+annuity factor = r / -expm1(-n * log1p(r))
+```
+
+where `log1p(x)` is `ln(1 + x)` and `expm1(x)` is `e^x - 1`, both accurate for
+a small `x`. At a rate of exactly zero the factor is `1 / n`: the loan is repaid
+in equal parts.
+
 The final payment retires the remaining balance exactly, absorbing
 sub-cent floating-point residue, so the closing balance ends at zero.
 
